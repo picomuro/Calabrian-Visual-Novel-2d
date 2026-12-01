@@ -15,8 +15,9 @@ Il giocatore si muove su una **mappa** a zone. Ogni zona apre un **dialogo** scr
 6. [Come aggiungere un oggetto](#come-aggiungere-un-oggetto)
 7. [Come aggiungere una zona (location)](#come-aggiungere-una-zona-location)
 8. [Salvataggi](#salvataggi)
-9. [Export per Android](#export-per-android)
-10. [Export per iOS](#export-per-ios)
+9. [Minigioco della Murra](#minigioco-della-murra)
+10. [Export per Android](#export-per-android)
+11. [Export per iOS](#export-per-ios)
 
 ---
 
@@ -46,8 +47,9 @@ scenes/
   map/                 mappa e zone cliccabili
   dialogue/            scena del dialogo, motore dei dialoghi (DialogueRunner), ritratti
   ui/                  HUD della mappa, zaino, menu di gioco, finestra di conferma, margini per notch e bordi
-assets/                sfondi, personaggi, tema grafico
-tests/                 smoke test
+  minigames/murra/     minigioco della Murra (regole, sfida, avversario IA, scena)
+assets/                sfondi, personaggi, tema grafico, mani della Murra
+tests/                 smoke test e test della Murra
 ```
 
 ## Test
@@ -61,6 +63,14 @@ Lo smoke test controlla in pochi secondi stato, salvataggi, dialoghi, mappa e na
 Deve finire con `SMOKE TEST: OK (0 fallimenti)`. Alcune righe `ERROR`/`WARNING` sono normali, perché vengono da test che provocano errori apposta. Le righe `[info]` elencano le immagini citate dai dialoghi che non ci sono ancora.
 
 **Lancialo dopo ogni modifica ai dialoghi**: il validatore trova da solo nodi sbagliati, personaggi o oggetti inesistenti, effetti scritti male, nodi irraggiungibili e scelte che possono bloccare il giocatore.
+
+Il minigioco della Murra ha un test a parte (regole, sfide simulate, IA casuale, scena):
+
+```powershell
+& "C:\percorso\Godot_v4.7.2-stable_win64_console.exe" --headless --path . res://tests/murra_test.tscn
+```
+
+Deve finire con `MURRA TEST: OK (0 fallimenti)`. Sono normali una riga `ERROR` ("mossa dell'avversario non valida") e una `WARNING` ("punti per vincere non validi"), che vengono da test voluti.
 
 ---
 
@@ -210,6 +220,15 @@ Lo smoke test controlla che ogni zona sia nel registro e che ogni location abbia
 - **Manuale:** pulsante **Menu** in alto a destra sulla mappa, poi **Salva**. Dallo stesso menu ci sono anche **Carica** (torna al salvataggio manuale) e **Nuova partita**.
 - **File:** `user://save.json` e `user://save_manuale.json`, più le copie di sicurezza `.bak`. Su Windows `user://` è `%APPDATA%\Godot\app_userdata\Madonna's Quest\`.
 - **Se un file si rovina,** il gioco carica la copia `.bak` e conserva quello rotto come `.illeggibile`.
+
+## Minigioco della Murra
+
+Sfida a due (giocatore contro avversario IA) con le regole della Murra: ognuno mostra da 1 a 5 dita e dichiara la somma; fa un punto solo chi indovina la somma esatta. Si gioca fino a un numero di punti stabilito (3 di solito, 1 per la "Murra secca").
+
+- **Provarla:** apri `scenes/minigames/murra/MurraMinigame.tscn` e premi **F6**. Nell'Inspector puoi cambiare **Points To Win**, il nome dell'avversario e la durata del countdown. Avviata da sola, a fine sfida "Continua" fa ricominciare.
+- **Usarla nel gioco:** istanziala (o aprila con `SceneManager.open_overlay`) passando i parametri con `receive_params({"points_to_win": 3, "opponent_name": "Oste"})`, e collega il segnale `murra_finished(player_won, player_points, opponent_points)`, emesso quando il giocatore tocca "Continua": è chi la ospita a chiuderla in quel momento. Il minigioco non tocca `GameState` né `SceneManager`: premi e karma li decide chi lo ospita. Attenzione: aperta come overlay, il tasto indietro la chiude senza emettere il segnale.
+- **File:** `MurraRules.gd` (regole pure), `MurraMatch.gd` (una sfida: punteggi, storico, fine), `MurraOpponent.gd` (interfaccia dell'IA), `MurraRandomOpponent.gd` (IA casuale), `MurraMinigame.tscn/.gd` (interfaccia). Le mani sono in `assets/minigames/murra/hand_<dita>.png`; quella dell'avversario è specchiata.
+- **Nuova strategia per l'avversario:** crea una classe che estende `MurraOpponent` e ridefinisce `choose_move(state) -> {"fingers": int, "guess": int}`. `state` contiene punteggi e storico delle mani già giocate (mai la mossa del giocatore per la mano in corso). Passala con il parametro `opponent` o con `set_opponent()`. Una mossa non valida viene rifiutata e segnalata con un errore.
 
 ---
 
