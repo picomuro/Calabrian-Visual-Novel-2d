@@ -164,6 +164,14 @@ script = ExtResource("3_safe")
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="MurraTestBar" type="HBoxContainer" parent="SafeArea"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 8
+mouse_filter = 2
+theme_override_constants/separation = 16
+
 [node name="ToastPanel" type="PanelContainer" parent="SafeArea"]
 unique_name_in_owner = true
 layout_mode = 2

@@ -9,12 +9,17 @@ extends Control
 ## Le zone sono figlie di %MapFrame: per aggiungerne una basta istanziare
 ## MapZone.tscn lì dentro e impostare location_id; la location va anche aggiunta a
 ## data/locations.json e serve il suo data/dialogues/<id>.json (vedi README).
+##
+## Solo nelle build di debug (editor e avvio sul telefono dall'editor) in basso a
+## sinistra c'è una barra di prova con un pulsante per ogni avversario della Murra.
+## Nell'export di release non compare. Va tolta quando la Murra sarà collegata al gioco.
 
 
 const TOAST_VISIBLE_TIME: float = 2.5
 const TOAST_FADE_TIME: float = 0.25
 const GAME_MENU_PATH: String = "res://scenes/ui/GameMenuOverlay.tscn"
 const INVENTORY_PATH: String = "res://scenes/ui/InventoryOverlay.tscn"
+const MURRA_SCENE_PATH: String = "res://scenes/minigames/murra/MurraMinigame.tscn"
 
 var _toast_tween: Tween
 
@@ -22,6 +27,7 @@ var _toast_tween: Tween
 @onready var _toast_panel: PanelContainer = %ToastPanel
 @onready var _toast_label: Label = %ToastLabel
 @onready var _hud: Control = %Hud
+@onready var _murra_test_bar: HBoxContainer = %MurraTestBar
 
 
 func _ready() -> void:
@@ -31,6 +37,7 @@ func _ready() -> void:
 	for zone: MapZone in get_zones():
 		zone.zone_selected.connect(_on_zone_selected)
 		zone.locked_zone_selected.connect(_on_locked_zone_selected)
+	_build_murra_test_bar()
 	# Se all'avvio il salvataggio era danneggiato, il giocatore deve saperlo.
 	var startup_notice: String = SaveManager.take_startup_notice()
 	if not startup_notice.is_empty():
@@ -48,6 +55,21 @@ func open_game_menu() -> Node:
 	if menu != null and menu.has_signal(&"notice") and not menu.is_connected(&"notice", show_toast):
 		menu.connect(&"notice", show_toast)
 	return menu
+
+
+## Apre la Murra di prova contro l'avversario [param opponent_id] (barra di debug).
+## A fine partita "Continua" ne fa iniziare un'altra; si torna alla mappa col tasto indietro.
+func open_murra_test(opponent_id: String) -> void:
+	SceneManager.change_scene(MURRA_SCENE_PATH, {"opponent_id": opponent_id})
+
+
+## Pulsanti della barra di prova della Murra (vuota fuori dalle build di debug).
+func get_murra_test_buttons() -> Array[Button]:
+	var buttons: Array[Button] = []
+	for child: Node in _murra_test_bar.get_children():
+		if child is Button:
+			buttons.append(child)
+	return buttons
 
 
 ## Tutte le zone presenti nella mappa.
@@ -68,6 +90,31 @@ func show_toast(message: String) -> void:
 	_toast_tween.tween_property(_toast_panel, "modulate:a", 1.0, TOAST_FADE_TIME)
 	_toast_tween.tween_interval(TOAST_VISIBLE_TIME)
 	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, TOAST_FADE_TIME)
+
+
+## Crea un pulsante per ogni avversario di data/murra_opponents.json, il predefinito per primo.
+func _build_murra_test_bar() -> void:
+	if not OS.is_debug_build():
+		_murra_test_bar.visible = false
+		return
+	var entries: Dictionary = MurraOpponentProfile.load_entries()
+	var ids: Array[String] = []
+	for id: String in entries:
+		ids.append(id)
+	ids.sort()
+	if ids.has(MurraOpponentProfile.DEFAULT_ID):
+		ids.erase(MurraOpponentProfile.DEFAULT_ID)
+		ids.push_front(MurraOpponentProfile.DEFAULT_ID)
+	for id: String in ids:
+		var profile: MurraOpponentProfile = MurraOpponentProfile.from_dict(id, entries[id])
+		var button: Button = Button.new()
+		button.text = "Murra: %s" % profile.display_name
+		button.custom_minimum_size = Vector2(0, 96)
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override(&"font_size", 34)
+		button.pressed.connect(open_murra_test.bind(id))
+		_murra_test_bar.add_child(button)
+	_murra_test_bar.visible = not ids.is_empty()
 
 
 func _on_zone_selected(location_id: String) -> void:

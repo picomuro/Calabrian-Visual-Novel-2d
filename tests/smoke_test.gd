@@ -510,6 +510,12 @@ func _test_map_scene(game_state: Node) -> void:
 	loft.pressed.emit()
 	_check(selected == ["loft"], "mappa: zona sbloccata emette zone_selected")
 
+	# Barra di prova della Murra: nelle build di debug (anche headless) un pulsante per avversario.
+	var murra_buttons: Array[Button] = scene.call(&"get_murra_test_buttons")
+	var profile_count: int = MurraOpponentProfile.load_entries().size()
+	_check(OS.is_debug_build() and profile_count > 0 and murra_buttons.size() == profile_count, "mappa: un pulsante di prova per ogni avversario della Murra")
+	_check(not murra_buttons.is_empty() and murra_buttons[0].text.contains("Sfidante"), "mappa: il primo pulsante della Murra è l'avversario predefinito")
+
 	scene.queue_free()
 	await get_tree().process_frame
 
@@ -776,7 +782,20 @@ func _test_navigation(game_state: Node) -> void:
 	sm.go_to_map()
 	await _wait_for_scene(sm, sm.MAP_SCENE_PATH)
 
-	# 8. Ritorno sulla mappa = salvataggio automatico (slot "auto").
+	# 8. Pulsante di prova della Murra: apre il minigioco; indietro + conferma riporta alla mappa.
+	var murra_buttons: Array[Button] = get_tree().current_scene.call(&"get_murra_test_buttons")
+	if not murra_buttons.is_empty():
+		murra_buttons.back().pressed.emit()
+	var murra_path: String = get_tree().current_scene.get(&"MURRA_SCENE_PATH")
+	_check(await _wait_for_scene(sm, murra_path), "mappa: il pulsante di prova apre la Murra")
+	sm.call(&"_handle_back")
+	var leave_murra: Node = sm.get_overlay(sm.CONFIRM_OVERLAY_PATH)
+	_check(leave_murra != null and get_tree().paused, "Murra: indietro chiede conferma e mette in pausa")
+	if leave_murra != null:
+		leave_murra.emit_signal(&"confirmed")
+	_check(await _wait_for_scene(sm, sm.MAP_SCENE_PATH) and not get_tree().paused, "Murra: conferma riporta alla mappa")
+
+	# 9. Ritorno sulla mappa = salvataggio automatico (slot "auto").
 	var save_manager: Node = get_tree().root.get_node(^"/root/SaveManager")
 	save_manager.delete_save(save_manager.SLOT_AUTO)
 	save_manager.autosave_enabled = true
