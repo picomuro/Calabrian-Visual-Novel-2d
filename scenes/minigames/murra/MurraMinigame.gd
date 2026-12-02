@@ -1,74 +1,108 @@
 class_name MurraMinigame
 extends Control
-## MurraMinigame — scena autonoma del minigioco della Murra (giocatore contro IA).
+## MurraMinigame — scena autonoma del minigioco della Murra (giocatore contro IA), a ritmo.
 ##
-## La logica sta in MurraMatch / MurraRules: qui si mostrano le mani e si
-## raccolgono le scelte. La scena non conosce SceneManager né GameState: chi la
-## ospita ascolta [signal murra_finished] e decide premi, karma, dialoghi...
+## Ogni mano dura un battito ("Uno… Due… Tre…", 2 secondi di default): dita e somma
+## si scelgono con due pollici (dita a sinistra, somma a destra) e si possono
+## cambiare fino all'ultimo. Allo scadere le mani si rivelano da sole; l'esito resta
+## a schermo per [member result_duration] e poi riparte la mano successiva.
+## Chi non sceglie in tempo salta la mano; tre mani saltate di fila = sconfitta a
+## tavolino, con la frase del profilo dell'avversario.
+##
+## La logica sta in MurraMatch / MurraRules; l'avversario (nome, strategia, frase,
+## ritmo) viene da MurraOpponentProfile. La scena non conosce SceneManager né
+## GameState: chi la ospita ascolta [signal murra_finished].
 ##
 ## Parametri (receive_params, chiamato prima di _ready):
+##   opponent_id: String (profilo in data/murra_opponents.json, default "sfidante")
+##   profile: MurraOpponentProfile (al posto di opponent_id)
 ##   points_to_win: int (default 3; 1 = "Murra secca")
-##   opponent: MurraOpponent (default: strategia casuale)
-##   opponent_name: String (default "Avversario")
-##   countdown_step_duration: float (secondi per "Uno", "Due", "Tre"; 0 = niente animazione)
+##   opponent: MurraOpponent (sostituisce la strategia del profilo)
+##   beat_duration: float (sostituisce il ritmo del profilo, senza accelerazione)
+##   result_duration: float (secondi in cui resta l'esito, default 1)
 ## Avviata da sola (F6) usa i valori esportati, e "Continua" fa ricominciare.
-##
-## Fasi: SCELTA (si scelgono dita e somma) -> RIVELAZIONE (countdown, input
-## bloccato) -> ESITO (pulsante "Prossima mano") oppure FINE (pulsante "Continua").
 
 
 ## Fine della sfida: emesso quando il giocatore tocca "Continua" sulla schermata finale.
-signal murra_finished(player_won: bool, player_points: int, opponent_points: int)
+## [param forfeited] è true se il giocatore ha perso a tavolino (mani saltate).
+signal murra_finished(player_won: bool, player_points: int, opponent_points: int, forfeited: bool)
+## È iniziata una mano: si ha [param beat_duration] secondi per scegliere.
+signal hand_started(hand_number: int, beat_duration: float)
 ## Una mano è stata rivelata (resoconto nel formato di MurraMatch.play_hand()).
 signal hand_resolved(result: Dictionary)
 
 
-enum Phase { CHOOSING, REVEALING, RESULT, FINISHED }
+enum Phase { CHOOSING, RESULT, FINISHED }
 
 const HAND_TEXTURE_PATH: String = "res://assets/minigames/murra/hand_%d.png"
-const COUNTDOWN_WORDS: Array[String] = ["Uno…", "Due…", "Tre!"]
-const PREVIEW_ALPHA: float = 0.45
+## Parole del battito, distribuite in parti uguali sulla durata della mano.
+const BEAT_WORDS: Array[String] = ["Uno…", "Due…", "Tre…"]
+## Grida dei fumetti per ogni somma (si possono cambiare, ad esempio in dialetto).
+const SHOUTS: Dictionary[int, String] = {
+	2: "Due!", 3: "Tre!", 4: "Quattro!", 5: "Cinque!", 6: "Sei!",
+	7: "Sette!", 8: "Otto!", 9: "Nove!", 10: "Dieci!",
+}
+const PREVIEW_ALPHA: float = 0.5
+const SILHOUETTE_COLOR: Color = Color(0, 0, 0, 0.35)
 const COLOR_GUESSED: Color = Color(0.45, 0.92, 0.5)
 const COLOR_MISSED: Color = Color(0.62, 0.6, 0.66)
 const COLOR_NORMAL: Color = Color(0.96, 0.92, 0.84)
-const CHOICE_BUTTON_SIZE: Vector2 = Vector2(150, 120)
+const COLOR_LATE: Color = Color(0.95, 0.45, 0.4)
+const SHAKE_STRENGTH: float = 14.0
+const SHOUT_FONT_SIZE: int = 52
+const SENTENCE_FONT_SIZE: int = 36
+const SHORT_SHOUT_LENGTH: int = 14
 
+@export var opponent_id: String = MurraOpponentProfile.DEFAULT_ID
 @export_range(1, 99) var points_to_win: int = MurraRules.DEFAULT_POINTS_TO_WIN
-@export var opponent_name: String = "Avversario"
-@export_range(0.0, 2.0, 0.05) var countdown_step_duration: float = 0.45
+@export_range(0.0, 5.0, 0.05) var result_duration: float = 1.0
 
+var _profile: MurraOpponentProfile
+var _opponent_override: MurraOpponent = null
+## > 0: battito fisso al posto di quello del profilo (usato dai test).
+var _beat_override: float = -1.0
 var _match: MurraMatch
 var _phase: Phase = Phase.CHOOSING
-var _selected_fingers: int = 0
-var _selected_guess: int = 0
-## Somme mostrate sui pulsanti, nello stesso ordine di _guess_buttons.
-var _guess_values: Array[int] = []
+## Dita scelte (0 = nessuna).
+var _fingers: int = 0
+## Dita che si prevede mostrerà l'avversario (0 = nessuna): la somma dichiarata è
+## _fingers + _offset. Così cambiando le dita la previsione resta la stessa.
+var _offset: int = 0
+var _hand_number: int = 0
+var _beat: float = MurraOpponentProfile.DEFAULT_BEAT_DURATION
+var _elapsed: float = 0.0
+var _beat_tick: int = -1
+var _finish_emitted: bool = false
 var _finger_buttons: Array[Button] = []
 var _guess_buttons: Array[Button] = []
 ## Indice = numero di dita (l'indice 0 resta vuoto).
 var _hand_textures: Array[Texture2D] = []
-var _opponent: MurraOpponent = null
-var _finish_emitted: bool = false
+var _shake_tween: Tween
 
 @onready var _player_score_label: Label = %PlayerScoreLabel
 @onready var _opponent_score_label: Label = %OpponentScoreLabel
 @onready var _target_label: Label = %TargetLabel
 @onready var _player_hand: TextureRect = %PlayerHand
 @onready var _opponent_hand: TextureRect = %OpponentHand
+@onready var _player_shout: Label = %PlayerShout
+@onready var _opponent_shout: Label = %OpponentShout
 @onready var _player_guess_label: Label = %PlayerGuessLabel
 @onready var _opponent_guess_label: Label = %OpponentGuessLabel
-@onready var _opponent_title_label: Label = %OpponentTitleLabel
 @onready var _countdown_label: Label = %CountdownLabel
+@onready var _timer_bar: ProgressBar = %TimerBar
 @onready var _message_label: Label = %MessageLabel
-@onready var _fingers_box: HBoxContainer = %FingersBox
-@onready var _guess_box: HBoxContainer = %GuessBox
-@onready var _confirm_button: Button = %ConfirmButton
-@onready var _next_button: Button = %NextButton
+@onready var _fingers_box: VBoxContainer = %FingersBox
+@onready var _guess_box: VBoxContainer = %GuessBox
 @onready var _continue_button: Button = %ContinueButton
+@onready var _table: Control = %Table
 
 
 ## Chiamato da SceneManager (o da chi istanzia la scena) prima di _ready().
 func receive_params(params: Dictionary) -> void:
+	if params.get("profile") is MurraOpponentProfile:
+		_profile = params["profile"]
+	if params.has("opponent_id"):
+		opponent_id = str(params["opponent_id"])
 	if params.has("points_to_win"):
 		var raw: Variant = params["points_to_win"]
 		if typeof(raw) == TYPE_INT or typeof(raw) == TYPE_FLOAT:
@@ -76,98 +110,138 @@ func receive_params(params: Dictionary) -> void:
 		else:
 			push_warning("MurraMinigame: points_to_win non numerico (%s)." % str(raw))
 	if params.get("opponent") is MurraOpponent:
-		_opponent = params["opponent"]
-	if params.has("opponent_name"):
-		opponent_name = str(params["opponent_name"])
-	if params.has("countdown_step_duration"):
-		countdown_step_duration = maxf(float(params["countdown_step_duration"]), 0.0)
+		_opponent_override = params["opponent"]
+	if params.has("beat_duration"):
+		_beat_override = maxf(float(params["beat_duration"]), 0.05)
+	if params.has("result_duration"):
+		result_duration = maxf(float(params["result_duration"]), 0.0)
 
 
 func _ready() -> void:
+	if _profile == null:
+		_profile = MurraOpponentProfile.load_profile(opponent_id)
 	_load_hand_textures()
 	_build_choice_buttons()
-	_confirm_button.pressed.connect(_on_confirm_pressed)
-	_next_button.pressed.connect(_on_next_pressed)
 	_continue_button.pressed.connect(_on_continue_pressed)
 	_opponent_hand.flip_h = true  # le due mani si guardano
-	_opponent_title_label.text = opponent_name
 	_start_match()
+
+
+func _process(delta: float) -> void:
+	if _phase == Phase.CHOOSING:
+		_elapsed += delta
+		var progress: float = clampf(_elapsed / _beat, 0.0, 1.0)
+		_timer_bar.value = 1.0 - progress
+		var tick: int = mini(int(progress * BEAT_WORDS.size()), BEAT_WORDS.size() - 1)
+		if tick != _beat_tick:
+			_beat_tick = tick
+			_on_beat(tick)
+		if _elapsed >= _beat:
+			_resolve_hand()
+	elif _phase == Phase.RESULT:
+		_elapsed += delta
+		if _elapsed >= result_duration:
+			_start_hand()
+
+
+## Godot converte in mouse solo il primo dito: i tocchi degli altri dita (due
+## pollici insieme) li gestiamo qui. Selezionare due volte lo stesso valore non
+## ha effetti, quindi un tocco contato due volte è innocuo.
+func _input(event: InputEvent) -> void:
+	var touch: InputEventScreenTouch = event as InputEventScreenTouch
+	if touch == null or not touch.pressed or _phase != Phase.CHOOSING:
+		return
+	for index: int in _finger_buttons.size():
+		if _finger_buttons[index].get_global_rect().has_point(touch.position):
+			_on_finger_pressed(index + 1)
+			return
+	for index: int in _guess_buttons.size():
+		if _guess_buttons[index].get_global_rect().has_point(touch.position):
+			_on_offset_pressed(index + 1)
+			return
 
 
 ## Cambia la strategia dell'avversario (anche a sfida iniziata).
 func set_opponent(opponent: MurraOpponent) -> void:
-	_opponent = opponent
+	_opponent_override = opponent
 	if _match != null:
 		_match.set_opponent(opponent)
+
+
+## Durata del battito della mano in corso, in secondi.
+func get_beat_duration() -> float:
+	return _beat
 
 
 #region Flusso della sfida
 
 func _start_match() -> void:
-	_match = MurraMatch.new(points_to_win, _opponent)
+	var opponent: MurraOpponent = _opponent_override if _opponent_override != null else _profile.create_opponent()
+	_match = MurraMatch.new(points_to_win, opponent)
+	_hand_number = 0
 	_finish_emitted = false
-	_target_label.text = "Murra secca: vince il primo punto" if _match.points_to_win == 1 \
-			else "Si gioca a %d punti" % _match.points_to_win
+	var target: String = "Murra secca" if _match.points_to_win == 1 else "Si gioca a %d punti" % _match.points_to_win
+	if _beat_override <= 0.0 and _profile.has_speedup():
+		target += " · ritmo crescente"
+	_target_label.text = target
 	_update_score()
 	_start_hand()
 
 
 func _start_hand() -> void:
-	_selected_fingers = 0
-	_selected_guess = 0
-	_countdown_label.text = ""
-	_player_guess_label.add_theme_color_override(&"font_color", COLOR_NORMAL)
-	_opponent_guess_label.add_theme_color_override(&"font_color", COLOR_NORMAL)
-	_opponent_hand.modulate.a = 0.0
-	_opponent_guess_label.text = "Dichiara: ?"
 	# L'avversario sceglie ora, prima del giocatore e senza vederne la mossa.
 	if not _match.start_hand():
 		_show_fatal_error()
 		return
+	_hand_number += 1
+	_beat = _beat_override if _beat_override > 0.0 else _profile.beat_for_hand(_hand_number)
+	_elapsed = 0.0
+	_beat_tick = -1
+	_fingers = 0
+	_offset = 0
 	_phase = Phase.CHOOSING
+	_timer_bar.value = 1.0
+	_countdown_label.text = ""
+	_player_shout.modulate.a = 0.0
+	_opponent_shout.modulate.a = 0.0
+	_player_guess_label.add_theme_color_override(&"font_color", COLOR_NORMAL)
+	_opponent_guess_label.add_theme_color_override(&"font_color", COLOR_NORMAL)
+	_opponent_guess_label.text = "Dichiara: ?"
+	_set_silhouette(_opponent_hand)
+	if _match.missed_streak > 0:
+		_message_label.text = "Mani saltate di fila: %d su %d!" % [_match.missed_streak, _match.max_consecutive_misses]
+		_message_label.add_theme_color_override(&"font_color", COLOR_LATE)
+	else:
+		_message_label.text = "Scegli dita e somma!" if _hand_number == 1 else ""
+		_message_label.add_theme_color_override(&"font_color", COLOR_NORMAL)
 	_refresh_choice()
+	hand_started.emit(_hand_number, _beat)
 
 
 func _on_finger_pressed(fingers: int) -> void:
-	if _phase != Phase.CHOOSING:
-		return
-	_selected_fingers = fingers
-	if not MurraRules.valid_guesses(fingers).has(_selected_guess):
-		_selected_guess = 0
+	if _phase == Phase.CHOOSING:
+		_fingers = fingers
 	_refresh_choice()
 
 
-func _on_guess_pressed(index: int) -> void:
-	if _phase != Phase.CHOOSING or index >= _guess_values.size():
-		return
-	_selected_guess = _guess_values[index]
+func _on_offset_pressed(offset: int) -> void:
+	if _phase == Phase.CHOOSING:
+		_offset = offset
 	_refresh_choice()
 
 
-func _on_confirm_pressed() -> void:
-	if _phase != Phase.CHOOSING:
-		return
-	var move: Dictionary = MurraRules.make_move(_selected_fingers, _selected_guess)
-	if not MurraRules.is_valid_move(move):
-		return
-	# Da qui ogni altro tocco viene ignorato fino alla fine della rivelazione.
-	_phase = Phase.REVEALING
-	_refresh_choice()
-	var result: Dictionary = _match.play_hand(move)
+## Scaduto il battito: si gioca la mossa scelta, o si salta la mano se è incompleta.
+func _resolve_hand() -> void:
+	var result: Dictionary
+	if _fingers > 0 and _offset > 0:
+		result = _match.play_hand(MurraRules.make_move(_fingers, _fingers + _offset))
+	else:
+		result = _match.miss_hand()
 	if result.is_empty():
 		push_error("MurraMinigame: mano rifiutata: " + _match.last_error)
-		_phase = Phase.CHOOSING
-		_refresh_choice()
-		return
-	await _play_countdown()
-	if not is_inside_tree():
+		_show_fatal_error()
 		return
 	_show_result(result)
-
-
-func _on_next_pressed() -> void:
-	if _phase == Phase.RESULT:
-		_start_hand()
 
 
 func _on_continue_pressed() -> void:
@@ -179,7 +253,7 @@ func _on_continue_pressed() -> void:
 		# Nessuno ascolta (scena avviata da sola): si ricomincia.
 		_start_match()
 		return
-	murra_finished.emit(_match.is_player_winner(), _match.player_points, _match.opponent_points)
+	murra_finished.emit(_match.is_player_winner(), _match.player_points, _match.opponent_points, _match.forfeited)
 
 
 ## L'avversario non ha prodotto una mossa valida: non si blocca il giocatore,
@@ -194,53 +268,63 @@ func _show_fatal_error() -> void:
 
 #region Rivelazione
 
-func _play_countdown() -> void:
-	_player_hand.modulate.a = 0.0
-	_opponent_hand.modulate.a = 0.0
-	_message_label.text = ""
-	if countdown_step_duration <= 0.0:
-		return
-	for word: String in COUNTDOWN_WORDS:
-		_countdown_label.text = word
-		_countdown_label.pivot_offset = _countdown_label.size / 2.0
-		_countdown_label.scale = Vector2(1.35, 1.35)
-		var tween: Tween = create_tween()
-		tween.tween_property(_countdown_label, "scale", Vector2.ONE, countdown_step_duration) \
-				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		await tween.finished
+## Colpo del battito: parola grande al centro e mani che "pompano" come nella Murra vera.
+func _on_beat(tick: int) -> void:
+	_countdown_label.text = BEAT_WORDS[tick]
+	_pulse(_countdown_label, 1.3, 0.18)
+	_pulse(_player_hand, 1.08, 0.15)
+	_pulse(_opponent_hand, 1.08, 0.15)
 
 
 func _show_result(result: Dictionary) -> void:
-	var player: Dictionary = result["player"]
+	_elapsed = 0.0
+	_timer_bar.value = 0.0
 	var opponent: Dictionary = result["opponent"]
-	_player_hand.texture = _hand_texture(player["fingers"])
-	_opponent_hand.texture = _hand_texture(opponent["fingers"])
-	_pop_in(_player_hand)
-	_pop_in(_opponent_hand)
-
-	_player_guess_label.text = "%s · dichiari %d" % [_fingers_text(player["fingers"]), player["guess"]]
+	_reveal_hand(_opponent_hand, opponent["fingers"])
+	_show_shout(_opponent_shout, SHOUTS.get(opponent["guess"], str(opponent["guess"])))
 	_opponent_guess_label.text = "%s · dichiara %d" % [_fingers_text(opponent["fingers"]), opponent["guess"]]
-	_player_guess_label.add_theme_color_override(&"font_color",
-			COLOR_GUESSED if result["player_guessed"] else COLOR_MISSED)
 	_opponent_guess_label.add_theme_color_override(&"font_color",
 			COLOR_GUESSED if result["opponent_guessed"] else COLOR_MISSED)
-	_countdown_label.scale = Vector2.ONE
-	_countdown_label.text = "%d + %d = %d" % [player["fingers"], opponent["fingers"], result["total"]]
 
-	var outcome: int = result["outcome"]
-	var message: String = "Nessuno ha indovinato: nessun punto."
-	if outcome == MurraRules.Outcome.PLAYER:
-		message = "Hai indovinato: punto per te!"
-	elif outcome == MurraRules.Outcome.OPPONENT:
-		message = "%s ha indovinato: punto suo." % opponent_name
-	elif outcome == MurraRules.Outcome.BOTH:
-		message = "Avete indovinato entrambi: nessun punto."
+	var message: String
+	if result["player_missed"]:
+		_player_hand.modulate.a = 0.0
+		_player_guess_label.text = "Nessuna mano!"
+		_player_guess_label.add_theme_color_override(&"font_color", COLOR_LATE)
+		_countdown_label.text = "Tardi!"
+		message = "Hai saltato la mano: nessun punto."
+		_message_label.add_theme_color_override(&"font_color", COLOR_LATE)
+	else:
+		var player: Dictionary = result["player"]
+		_reveal_hand(_player_hand, player["fingers"])
+		_show_shout(_player_shout, SHOUTS.get(player["guess"], str(player["guess"])))
+		_player_guess_label.text = "%s · dichiari %d" % [_fingers_text(player["fingers"]), player["guess"]]
+		_player_guess_label.add_theme_color_override(&"font_color",
+				COLOR_GUESSED if result["player_guessed"] else COLOR_MISSED)
+		_countdown_label.text = "%d + %d = %d" % [player["fingers"], opponent["fingers"], result["total"]]
+		_message_label.add_theme_color_override(&"font_color", COLOR_NORMAL)
+		var outcome: int = result["outcome"]
+		message = "Nessuno ha indovinato."
+		if outcome == MurraRules.Outcome.PLAYER:
+			message = "Punto per te!"
+			_shake()
+		elif outcome == MurraRules.Outcome.OPPONENT:
+			message = "Punto per %s!" % _profile.display_name
+			_shake()
+		elif outcome == MurraRules.Outcome.BOTH:
+			message = "Indovinato da entrambi: nessun punto."
+	_countdown_label.scale = Vector2.ONE
 	_update_score()
 
 	if _match.is_finished():
 		_phase = Phase.FINISHED
-		message += "\n" + ("Hai vinto la sfida!" if _match.is_player_winner() \
-				else "%s vince la sfida." % opponent_name)
+		if _match.forfeited:
+			# La frase unica dell'avversario al posto del grido.
+			_show_shout(_opponent_shout, _profile.forfeit_line)
+			message = "%d mani saltate di fila: hai perso a tavolino." % _match.max_consecutive_misses
+		else:
+			message += "\n" + ("Hai vinto la sfida!" if _match.is_player_winner() \
+					else "%s vince la sfida." % _profile.display_name)
 	else:
 		_phase = Phase.RESULT
 	_message_label.text = message
@@ -248,15 +332,50 @@ func _show_result(result: Dictionary) -> void:
 	hand_resolved.emit(result)
 
 
-func _pop_in(hand: TextureRect) -> void:
-	hand.modulate.a = 1.0
-	if countdown_step_duration <= 0.0:
-		return
+func _reveal_hand(hand: TextureRect, fingers: int) -> void:
+	hand.texture = _hand_texture(fingers)
+	hand.modulate = Color.WHITE
+	# Le mani "sbattono" sul tavolo: partono più grandi e si assestano.
 	hand.pivot_offset = hand.size / 2.0
-	hand.scale = Vector2(0.7, 0.7)
+	hand.scale = Vector2(1.25, 1.25)
 	var tween: Tween = create_tween()
-	tween.tween_property(hand, "scale", Vector2.ONE, 0.25) \
-			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(hand, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+func _show_shout(shout: Label, text: String) -> void:
+	shout.text = text
+	# Le grida sono brevi; una frase intera (sconfitta a tavolino) va più piccola.
+	shout.add_theme_font_size_override(&"font_size",
+			SHOUT_FONT_SIZE if text.length() <= SHORT_SHOUT_LENGTH else SENTENCE_FONT_SIZE)
+	shout.modulate.a = 1.0
+	_pulse(shout, 1.2, 0.2)
+
+
+## Mano in attesa: sagoma scura che non rivela nulla.
+func _set_silhouette(hand: TextureRect) -> void:
+	hand.texture = _hand_texture(MurraRules.MAX_FINGERS)
+	hand.modulate = SILHOUETTE_COLOR
+
+
+func _pulse(control: Control, from_scale: float, duration: float) -> void:
+	control.pivot_offset = control.size / 2.0
+	control.scale = Vector2(from_scale, from_scale)
+	var tween: Tween = create_tween()
+	tween.tween_property(control, "scale", Vector2.ONE, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## Scossone del tavolo quando qualcuno fa punto.
+func _shake() -> void:
+	if _shake_tween != null and _shake_tween.is_valid():
+		_shake_tween.kill()
+	_shake_tween = create_tween()
+	for i: int in 4:
+		var offset: Vector2 = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * SHAKE_STRENGTH
+		_shake_tween.tween_property(_table, "position", _table.position + offset, 0.03)
+	# Alla fine il contenitore rimette il tavolo al suo posto.
+	var parent: Container = _table.get_parent() as Container
+	if parent != null:
+		_shake_tween.tween_callback(parent.queue_sort)
 
 #endregion
 
@@ -265,68 +384,60 @@ func _pop_in(hand: TextureRect) -> void:
 
 func _build_choice_buttons() -> void:
 	for fingers: int in range(MurraRules.MIN_FINGERS, MurraRules.MAX_FINGERS + 1):
-		var button: Button = _make_choice_button(str(fingers))
+		var button: Button = _make_choice_button()
 		button.pressed.connect(_on_finger_pressed.bind(fingers))
 		_fingers_box.add_child(button)
 		_finger_buttons.append(button)
-	# Le somme valide sono sempre cinque (da dita+1 a dita+5): i testi cambiano con le dita.
-	for index: int in range(MurraRules.MAX_FINGERS):
-		var button: Button = _make_choice_button("–")
-		button.pressed.connect(_on_guess_pressed.bind(index))
+	# Le somme valide sono sempre cinque (da dita+1 a dita+5): il pulsante n vuol
+	# dire "l'avversario mostrerà n dita", il testo è la somma che ne risulta.
+	for offset: int in range(MurraRules.MIN_FINGERS, MurraRules.MAX_FINGERS + 1):
+		var button: Button = _make_choice_button()
+		button.pressed.connect(_on_offset_pressed.bind(offset))
 		_guess_box.add_child(button)
 		_guess_buttons.append(button)
 
 
-func _make_choice_button(text: String) -> Button:
+func _make_choice_button() -> Button:
 	var button: Button = Button.new()
-	button.text = text
 	button.toggle_mode = true
-	button.custom_minimum_size = CHOICE_BUTTON_SIZE
+	# Scatta appena si tocca, non al rilascio: conta ogni frazione di secondo.
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override(&"font_size", 56)
 	return button
 
 
-## Aggiorna pulsanti, anteprima della mano e suggerimento in base a fase e scelte.
+## Aggiorna pulsanti, anteprima della propria mano e somma dichiarata.
 func _refresh_choice() -> void:
-	var choosing: bool = _phase == Phase.CHOOSING
+	var finished: bool = _phase == Phase.FINISHED
 	for index: int in _finger_buttons.size():
 		var button: Button = _finger_buttons[index]
-		button.disabled = not choosing
-		button.set_pressed_no_signal(index + MurraRules.MIN_FINGERS == _selected_fingers)
-
-	_guess_values = MurraRules.valid_guesses(_selected_fingers)
+		button.text = str(index + 1)
+		button.disabled = finished
+		button.set_pressed_no_signal(index + 1 == _fingers)
 	for index: int in _guess_buttons.size():
 		var button: Button = _guess_buttons[index]
-		var has_value: bool = index < _guess_values.size()
-		button.text = str(_guess_values[index]) if has_value else "–"
-		button.disabled = not choosing or not has_value
-		button.set_pressed_no_signal(has_value and _guess_values[index] == _selected_guess)
-
-	var ready_to_confirm: bool = choosing and _selected_fingers > 0 and _selected_guess > 0
-	_confirm_button.disabled = not ready_to_confirm
-	_confirm_button.visible = _phase == Phase.CHOOSING or _phase == Phase.REVEALING
-	_next_button.visible = _phase == Phase.RESULT
-	_continue_button.visible = _phase == Phase.FINISHED
+		var offset: int = index + 1
+		button.text = str(_fingers + offset) if _fingers > 0 else "+%d" % offset
+		button.disabled = finished
+		button.set_pressed_no_signal(offset == _offset)
+	_continue_button.visible = finished
 	_continue_button.disabled = _finish_emitted
 
-	if not choosing:
+	if _phase != Phase.CHOOSING:
 		return
-	# Anteprima semitrasparente della propria mano mentre si sceglie.
-	_player_hand.scale = Vector2.ONE
-	_player_hand.texture = _hand_texture(_selected_fingers)
-	_player_hand.modulate.a = PREVIEW_ALPHA if _selected_fingers > 0 else 0.0
-	_player_guess_label.text = "Dichiari: %s" % (str(_selected_guess) if _selected_guess > 0 else "–")
-	if _selected_fingers == 0:
-		_message_label.text = "Quante dita mostri?"
-	elif _selected_guess == 0:
-		_message_label.text = "Che somma dichiari?"
+	if _fingers > 0:
+		_player_hand.texture = _hand_texture(_fingers)
+		_player_hand.modulate = Color(1, 1, 1, PREVIEW_ALPHA)
 	else:
-		_message_label.text = "Tocca «Gioca» quando sei pronto."
+		_set_silhouette(_player_hand)
+	_player_guess_label.text = "Dichiari: %s" % (str(_fingers + _offset) if _fingers > 0 and _offset > 0 else "–")
 
 
 func _update_score() -> void:
 	_player_score_label.text = "Tu: %d" % _match.player_points
-	_opponent_score_label.text = "%s: %d" % [opponent_name, _match.opponent_points]
+	_opponent_score_label.text = "%s: %d" % [_profile.display_name, _match.opponent_points]
 
 
 func _load_hand_textures() -> void:

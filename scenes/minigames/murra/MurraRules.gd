@@ -23,6 +23,7 @@ enum Outcome {
 	PLAYER,    ## solo il giocatore ha indovinato: punto al giocatore
 	OPPONENT,  ## solo l'avversario ha indovinato: punto all'avversario
 	BOTH,      ## hanno indovinato entrambi: nessun punto
+	MISSED,    ## il giocatore non ha giocato in tempo: nessun punto
 }
 
 

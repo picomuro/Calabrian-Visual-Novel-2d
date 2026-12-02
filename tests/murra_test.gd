@@ -1,10 +1,12 @@
 extends Node
-## Test del minigioco della Murra (regole, sfida, IA casuale, scena), da riga di comando:
+## Test del minigioco della Murra (regole, sfida, mani saltate, profili, IA casuale,
+## scena a ritmo), da riga di comando:
 ##   godot --headless --path . res://tests/murra_test.tscn
 ## Codice di uscita 0 = tutto ok, 1 = almeno un controllo fallito.
 ## Righe attese nell'output, da test di fallimento voluti:
 ## - un ERROR "mossa dell'avversario non valida" (strategia difettosa);
-## - un WARNING "punti per vincere non validi (0)".
+## - un WARNING "punti per vincere non validi (0)";
+## - un WARNING "avversario 'inesistente' non trovato".
 
 const SCENE_PATH: String = "res://scenes/minigames/murra/MurraMinigame.tscn"
 const SIMULATED_MOVES: int = 100000
@@ -46,10 +48,14 @@ func _run() -> void:
 	_test_match_end()
 	_test_match_secrecy_and_state()
 	_test_match_rejections()
+	_test_missed_hands()
+	_test_profiles()
 	_test_random_opponent()
 	_test_simulated_matches()
 	await _test_scene_secca()
+	await _test_scene_forfeit()
 	await _test_scene_three_points()
+	await _test_scene_speedup()
 
 	print("MURRA TEST: %s (%d fallimenti)" % ["OK" if _failures == 0 else "FALLITO", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -58,6 +64,8 @@ func _run() -> void:
 func _move(fingers: int, guess: int) -> Dictionary:
 	return MurraRules.make_move(fingers, guess)
 
+
+#region Regole e sfida
 
 func _test_rules() -> void:
 	_check(MurraRules.valid_guesses(1) == [2, 3, 4, 5, 6], "somme valide con 1 dito: 2..6")
@@ -121,7 +129,6 @@ func _test_match_outcomes() -> void:
 
 
 func _test_match_end() -> void:
-	# Murra secca: il primo punto chiude la sfida.
 	# L'avversario mostra sempre 2 dita e dichiara 6.
 	var secca: MurraMatch = MurraMatch.new(1, ScriptedOpponent.new([_move(2, 6)]))
 	secca.play_hand(_move(2, 5))  # somma 4: nessuno
@@ -194,6 +201,89 @@ func _test_match_rejections() -> void:
 	_check(MurraMatch.new().points_to_win == 3 and MurraMatch.new(1).points_to_win == 1, "punti per vincere: default 3, secca 1")
 
 
+func _test_missed_hands() -> void:
+	var opponent: ScriptedOpponent = ScriptedOpponent.new([_move(2, 4)])
+	var game: MurraMatch = MurraMatch.new(3, opponent)
+	var result: Dictionary = game.miss_hand()
+	_check(result["player_missed"] and result["outcome"] == MurraRules.Outcome.MISSED, "mano saltata: esito MISSED")
+	_check(result["player"].is_empty() and result["total"] == -1 and result["opponent"] == {"fingers": 2, "guess": 4},
+			"mano saltata: si rivela solo la mano dell'avversario")
+	_check(game.player_points == 0 and game.opponent_points == 0 and game.missed_streak == 1, "mano saltata: nessun punto, 1 di fila")
+	game.miss_hand()
+	_check(game.missed_streak == 2 and not game.is_finished(), "due mani saltate: si continua")
+	game.play_hand(_move(2, 4))
+	_check(game.missed_streak == 0, "giocare azzera le mani saltate di fila")
+	var state: Dictionary = opponent.received_states.back()
+	# Ultimo stato ricevuto: inizio della terza mano, dopo due mani saltate.
+	_check(state["missed_streak"] == 2 and state["history"][0]["player_missed"], "l'IA vede le mani saltate nello storico")
+	game.miss_hand()
+	game.miss_hand()
+	_check(not game.is_finished(), "due mani saltate dopo una giocata: si continua")
+	result = game.miss_hand()
+	_check(game.forfeited and game.is_finished() and not game.is_player_winner(), "tre mani saltate di fila: sconfitta a tavolino")
+	_check(result["forfeited"] and result["finished"] and result["missed_streak"] == 3, "resoconto della sconfitta a tavolino")
+	_check(game.miss_hand().is_empty() and game.play_hand(_move(2, 4)).is_empty(), "niente mani dopo la sconfitta a tavolino")
+
+	# Si perde a tavolino anche in vantaggio.
+	var ahead: MurraMatch = MurraMatch.new(3, ScriptedOpponent.new([_move(2, 6)]))
+	ahead.play_hand(_move(1, 3))
+	ahead.play_hand(_move(1, 3))
+	for i: int in 3:
+		ahead.miss_hand()
+	_check(ahead.forfeited and not ahead.is_player_winner() and ahead.player_points == 2,
+			"a tavolino si perde anche in vantaggio 2-0")
+
+	# Con max_misses = 0 non si perde mai a tavolino.
+	var patient: MurraMatch = MurraMatch.new(3, ScriptedOpponent.new([_move(2, 4)]), 0)
+	for i: int in 10:
+		patient.miss_hand()
+	_check(not patient.is_finished() and patient.missed_streak == 10, "max_misses 0: nessuna sconfitta a tavolino")
+
+
+func _test_profiles() -> void:
+	_check(MurraOpponentProfile.validate_file().is_empty(), "data/murra_opponents.json valido: %s" %
+			str(MurraOpponentProfile.validate_file()))
+	var entries: Dictionary = MurraOpponentProfile.load_entries()
+	_check(entries.has(MurraOpponentProfile.DEFAULT_ID), "profilo predefinito presente")
+	for profile_id: String in entries:
+		var profile: MurraOpponentProfile = MurraOpponentProfile.load_profile(profile_id)
+		_check(profile.display_name == entries[profile_id]["name"] and profile.forfeit_line == entries[profile_id]["forfeit_line"]
+				and profile.create_opponent() is MurraRandomOpponent, "profilo '%s' caricato" % profile_id)
+
+	var fast: MurraOpponentProfile = MurraOpponentProfile.load_profile("prova_veloce")
+	_check(fast.has_speedup() and is_equal_approx(fast.beat_for_hand(1), 2.0) and is_equal_approx(fast.beat_for_hand(2), 1.9),
+			"ritmo crescente: 2.0 s, poi 1.9 s")
+	_check(is_equal_approx(fast.beat_for_hand(9), 1.2) and is_equal_approx(fast.beat_for_hand(100), 1.2),
+			"ritmo crescente: non scende sotto il minimo")
+	var steady: MurraOpponentProfile = MurraOpponentProfile.load_profile("oste")
+	_check(not steady.has_speedup() and is_equal_approx(steady.beat_for_hand(30), 2.0), "senza speedup il ritmo resta 2 s")
+
+	# Avversario inesistente: profilo predefinito (WARNING atteso nell'output).
+	var missing: MurraOpponentProfile = MurraOpponentProfile.load_profile("inesistente")
+	_check(missing.id == "inesistente" and missing.display_name == "Avversario"
+			and is_equal_approx(missing.beat_duration, 2.0), "avversario inesistente: profilo predefinito")
+
+	var valid: Dictionary = {"name": "Prova", "strategy": "random", "forfeit_line": "Ciao"}
+	_check(MurraOpponentProfile.validate_entry("v", valid).is_empty(), "validatore: profilo minimo valido")
+	_check(MurraOpponentProfile.validate_entry("v", {}).size() == 3, "validatore: mancano nome, strategia e frase")
+	var typo: Dictionary = valid.duplicate()
+	typo["forfiet_line"] = "x"
+	_check(str(MurraOpponentProfile.validate_entry("v", typo)).contains("chiave sconosciuta"), "validatore: chiave scritta male")
+	var bad: Dictionary = valid.duplicate()
+	bad["strategy"] = "furba"
+	bad["beat_duration"] = 0.1
+	_check(MurraOpponentProfile.validate_entry("v", bad).size() == 2, "validatore: strategia e battito non validi")
+	var bad_speed: Dictionary = valid.duplicate()
+	bad_speed["speedup"] = {"step": 0, "min_beat_duration": 3.0}
+	_check(MurraOpponentProfile.validate_entry("v", bad_speed).size() == 2, "validatore: speedup non valido")
+	_check(is_equal_approx(MurraOpponentProfile.from_dict("v", {"beat_duration": 0.1}).beat_duration, 0.5),
+			"battito troppo corto portato al minimo")
+
+#endregion
+
+
+#region IA e simulazioni
+
 func _test_random_opponent() -> void:
 	var opponent: MurraRandomOpponent = MurraRandomOpponent.new(12345)
 	var seen: Dictionary[String, int] = {}
@@ -223,163 +313,251 @@ func _test_random_opponent() -> void:
 	_check(same, "IA casuale: stesso seme, stesse mosse")
 
 
-## Molte sfide complete IA contro IA: finiscono sempre e i punteggi tornano.
+## Molte sfide complete IA contro IA, con mani saltate a caso: finiscono sempre e i punteggi tornano.
 func _test_simulated_matches() -> void:
 	var player_ai: MurraRandomOpponent = MurraRandomOpponent.new(99)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 2024
 	var problems: int = 0
 	var longest: int = 0
+	var forfeits: int = 0
 	for i: int in SIMULATED_MATCHES:
 		var target: int = 1 if i % 2 == 0 else 3
 		var game: MurraMatch = MurraMatch.new(target, MurraRandomOpponent.new(1000 + i))
 		var hands: int = 0
 		while not game.is_finished() and hands < 1000:
-			if game.play_hand(player_ai.choose_move(game.get_state())).is_empty():
+			var result: Dictionary = game.miss_hand() if rng.randf() < 0.25 \
+					else game.play_hand(player_ai.choose_move(game.get_state()))
+			if result.is_empty():
 				problems += 1
 				break
 			hands += 1
 		longest = maxi(longest, hands)
-		var points_ok: bool = maxi(game.player_points, game.opponent_points) == target \
-				and mini(game.player_points, game.opponent_points) < target
+		if game.forfeited:
+			forfeits += 1
+		var points_ok: bool = game.forfeited and game.missed_streak == 3 \
+				or (maxi(game.player_points, game.opponent_points) == target \
+				and mini(game.player_points, game.opponent_points) < target)
 		if not game.is_finished() or not points_ok or game.history.size() != hands:
 			problems += 1
-	_check(problems == 0, "%d sfide simulate (secca e a 3) finite correttamente (la più lunga: %d mani)" % [
-			SIMULATED_MATCHES, longest])
+	_check(problems == 0 and forfeits > 0, "%d sfide simulate finite correttamente (%d a tavolino, la più lunga: %d mani)" % [
+			SIMULATED_MATCHES, forfeits, longest])
+
+#endregion
 
 
 #region Scena
 
-func _new_scene(params: Dictionary) -> MurraMinigame:
+## Istanzia la scena e registra i suoi segnali negli array PRIMA di aggiungerla
+## all'albero: la prima mano parte già in _ready().
+func _new_scene(params: Dictionary, started: Array, results: Array, finished: Array) -> MurraMinigame:
 	var packed: PackedScene = load(SCENE_PATH)
 	_check(packed != null, "scena caricabile")
 	if packed == null:
 		return null
 	var scene: MurraMinigame = packed.instantiate()
 	scene.receive_params(params)
+	_record(scene, started, results, finished)
 	get_tree().root.add_child(scene)
 	return scene
 
 
-func _press(button: Button) -> void:
-	if not button.disabled:
-		button.pressed.emit()
+func _test_profile(display_name: String, forfeit_line: String) -> MurraOpponentProfile:
+	var profile: MurraOpponentProfile = MurraOpponentProfile.new()
+	profile.id = "test"
+	profile.display_name = display_name
+	profile.forfeit_line = forfeit_line
+	return profile
 
 
-## Sceglie dita e somma toccando i pulsanti, come farebbe il giocatore.
-func _choose(scene: MurraMinigame, fingers: int, guess: int) -> bool:
-	_press(scene.get_node(^"%FingersBox").get_child(fingers - 1) as Button)
-	for button: Node in scene.get_node(^"%GuessBox").get_children():
-		if (button as Button).text == str(guess):
-			_press(button as Button)
-			return true
-	return false
+## Registra i segnali della scena negli array (le lambda catturano gli array per riferimento).
+func _record(scene: MurraMinigame, started: Array, results: Array, finished: Array) -> void:
+	scene.hand_started.connect(func(number: int, beat: float) -> void: started.append([number, beat]))
+	scene.hand_resolved.connect(func(result: Dictionary) -> void: results.append(result))
+	scene.murra_finished.connect(func(won: bool, p: int, o: int, forfeit: bool) -> void: finished.append([won, p, o, forfeit]))
 
 
-## Attende che [param results] arrivi a [param count] elementi (al massimo [param timeout] secondi).
-func _wait_results(results: Array, count: int, timeout: float = 5.0) -> bool:
+## Sceglie dita e "dita previste dell'avversario" toccando i pulsanti.
+func _select(scene: MurraMinigame, fingers: int, offset: int) -> void:
+	(scene.get_node(^"%FingersBox").get_child(fingers - 1) as Button).pressed.emit()
+	(scene.get_node(^"%GuessBox").get_child(offset - 1) as Button).pressed.emit()
+
+
+## Attende che [param items] arrivi a [param count] elementi (al massimo [param timeout] secondi).
+func _wait_size(items: Array, count: int, timeout: float = 5.0) -> bool:
 	var elapsed: float = 0.0
-	while results.size() < count and elapsed < timeout:
+	while items.size() < count and elapsed < timeout:
 		await get_tree().process_frame
 		elapsed += get_process_delta_time()
-	return results.size() >= count
+	return items.size() >= count
+
+
+func _button_texts(box: Node) -> Array[String]:
+	var texts: Array[String] = []
+	for button: Node in box.get_children():
+		texts.append((button as Button).text)
+	return texts
+
+
+func _touch(scene: MurraMinigame, button: Button, index: int) -> void:
+	var touch: InputEventScreenTouch = InputEventScreenTouch.new()
+	touch.index = index
+	touch.pressed = true
+	touch.position = button.get_global_rect().get_center()
+	scene._input(touch)
 
 
 func _test_scene_secca() -> void:
 	var opponent: ScriptedOpponent = ScriptedOpponent.new([_move(3, 8)])
+	var started: Array = []
+	var results: Array[Dictionary] = []
+	var finished: Array = []
 	var scene: MurraMinigame = _new_scene({
+		"profile": _test_profile("Oste", "Frase dell'oste"),
 		"points_to_win": 1,
 		"opponent": opponent,
-		"opponent_name": "Oste",
-		"countdown_step_duration": 0.05,
-	})
+		"beat_duration": 0.6,
+		"result_duration": 0.05,
+	}, started, results, finished)
 	if scene == null:
 		return
 	await get_tree().process_frame
-	var confirm: Button = scene.get_node(^"%ConfirmButton")
-	var guess_box: Node = scene.get_node(^"%GuessBox")
+	await get_tree().process_frame
 	var finger_box: Node = scene.get_node(^"%FingersBox")
-	var results: Array[Dictionary] = []
-	var finished: Array = []
-	scene.hand_resolved.connect(func(result: Dictionary) -> void: results.append(result))
-	scene.murra_finished.connect(func(won: bool, p: int, o: int) -> void: finished.append([won, p, o]))
+	var guess_box: Node = scene.get_node(^"%GuessBox")
 
 	_check((scene.get_node(^"%TargetLabel") as Label).text.contains("secca"), "scena: indicata la Murra secca")
 	_check(opponent.received_states.size() == 1, "scena: l'avversario ha già scelto all'apertura")
-	_check(confirm.disabled and (guess_box.get_child(0) as Button).disabled, "scena: senza dita niente somma né conferma")
 	_check(finger_box.get_child_count() == 5 and guess_box.get_child_count() == 5, "scena: 5 pulsanti dita e 5 somme")
+	_check(_button_texts(guess_box) == ["+1", "+2", "+3", "+4", "+5"], "scena: senza dita le somme sono '+n'")
+	_check(not scene.has_node(^"%ConfirmButton"), "scena: niente pulsante di conferma")
 
-	_press(finger_box.get_child(3) as Button)  # 4 dita
-	var texts: Array[String] = []
-	for button: Node in guess_box.get_children():
-		texts.append((button as Button).text)
-	_check(texts == ["5", "6", "7", "8", "9"], "scena: con 4 dita si propongono solo le somme 5..9")
-	_check(confirm.disabled, "scena: conferma disattivata senza somma")
-	_press(guess_box.get_child(2) as Button)  # 7
-	_check(not confirm.disabled, "scena: conferma attiva con dita e somma")
-	_press(finger_box.get_child(0) as Button)  # 1 dito: 7 non è più valida
-	_check(confirm.disabled, "scena: cambiando le dita una somma non più valida viene tolta")
-	_check(_choose(scene, 4, 7), "scena: scelta 4 dita e somma 7")
+	# Somma scelta prima delle dita: la previsione resta e la somma si adatta.
+	(guess_box.get_child(2) as Button).pressed.emit()  # +3
+	(finger_box.get_child(3) as Button).pressed.emit()  # 4 dita
+	_check(_button_texts(guess_box) == ["5", "6", "7", "8", "9"], "scena: con 4 dita le somme sono 5..9")
+	_check((scene.get_node(^"%PlayerGuessLabel") as Label).text == "Dichiari: 7", "scena: dichiarato 7")
+	(finger_box.get_child(1) as Button).pressed.emit()  # 2 dita
+	_check((scene.get_node(^"%PlayerGuessLabel") as Label).text == "Dichiari: 5", "scena: cambiando le dita la previsione resta (+3)")
 
-	confirm.pressed.emit()
-	confirm.pressed.emit()  # doppio tocco: va ignorato
-	_press(finger_box.get_child(0) as Button)  # tocco durante la rivelazione: ignorato
-	_check((finger_box.get_child(0) as Button).disabled, "scena: dita bloccate durante la rivelazione")
-	_check(await _wait_results(results, 1), "scena: mano rivelata")
-	await get_tree().create_timer(0.3).timeout
-	_check(results.size() == 1, "scena: la doppia conferma non gioca due mani")
+	# Secondo pollice: i tocchi non convertiti in mouse sono gestiti dalla scena.
+	_touch(scene, finger_box.get_child(3) as Button, 1)
+	_check((finger_box.get_child(3) as Button).button_pressed and not (finger_box.get_child(1) as Button).button_pressed,
+			"scena: tocco multiplo (secondo dito) sulle dita")
+	_touch(scene, guess_box.get_child(4) as Button, 2)
+	_touch(scene, guess_box.get_child(2) as Button, 1)
+	_check((scene.get_node(^"%PlayerGuessLabel") as Label).text == "Dichiari: 7", "scena: tocco multiplo sulle somme")
+
+	_check(await _wait_size(results, 1), "scena: allo scadere del battito la mano si rivela da sola")
 	if results.size() == 1:
-		_check(results[0]["player"] == {"fingers": 4, "guess": 7} and results[0]["total"] == 7,
-				"scena: giocata la mossa scelta prima dei tocchi successivi")
+		_check(results[0]["player"] == {"fingers": 4, "guess": 7} and results[0]["total"] == 7
+				and results[0]["outcome"] == MurraRules.Outcome.PLAYER, "scena: giocata la scelta fatta in tempo")
+	_check(started.size() == 1 and is_equal_approx(started[0][1], 0.6), "scena: hand_started con la durata del battito")
 	_check((scene.get_node(^"%PlayerScoreLabel") as Label).text == "Tu: 1", "scena: punteggio aggiornato")
-	_check((scene.get_node(^"%OpponentScoreLabel") as Label).text == "Oste: 0", "scena: nome dell'avversario")
+	_check((scene.get_node(^"%OpponentScoreLabel") as Label).text == "Oste: 0", "scena: nome dal profilo")
+	_check((scene.get_node(^"%PlayerShout") as Label).text == "Sette!" and (scene.get_node(^"%OpponentShout") as Label).text == "Otto!",
+			"scena: grida nei fumetti")
 	var continue_button: Button = scene.get_node(^"%ContinueButton")
-	_check(continue_button.visible and not confirm.visible, "scena: a fine sfida compare «Continua»")
+	_check(continue_button.visible, "scena: a fine sfida compare «Continua»")
 	_check((scene.get_node(^"%MessageLabel") as Label).text.contains("Hai vinto"), "scena: annunciato il vincitore")
-	_check((scene.get_node(^"%OpponentHand") as TextureRect).texture != null, "scena: mano dell'avversario mostrata")
+	_check((finger_box.get_child(0) as Button).disabled, "scena: pulsanti bloccati a sfida finita")
+	await get_tree().create_timer(0.2).timeout
+	_check(started.size() == 1 and results.size() == 1, "scena: a sfida finita non partono altre mani")
 	_check(finished.is_empty(), "scena: il segnale finale aspetta «Continua»")
 	continue_button.pressed.emit()
 	continue_button.pressed.emit()
-	_check(finished == [[true, 1, 0]], "scena: murra_finished(true, 1, 0) emesso una volta sola")
+	_check(finished == [[true, 1, 0, false]], "scena: murra_finished(true, 1, 0, false) emesso una volta sola")
+	scene.queue_free()
+	await get_tree().process_frame
+
+
+func _test_scene_forfeit() -> void:
+	var started: Array = []
+	var results: Array[Dictionary] = []
+	var finished: Array = []
+	var scene: MurraMinigame = _new_scene({
+		"profile": _test_profile("Capitano", "Chi non tira la mano, perde il tavolo!"),
+		"points_to_win": 3,
+		"opponent": ScriptedOpponent.new([_move(2, 4)]),
+		"beat_duration": 0.1,
+		"result_duration": 0.03,
+	}, started, results, finished)
+	if scene == null:
+		return
+	_check(await _wait_size(results, 3), "tavolino: tre mani passano da sole senza scegliere")
+	await get_tree().create_timer(0.2).timeout
+	_check(results.size() == 3, "tavolino: dopo la terza mano saltata la sfida si ferma")
+	var all_missed: bool = true
+	for result: Dictionary in results:
+		all_missed = all_missed and result["player_missed"]
+	_check(all_missed and results[2]["forfeited"], "tavolino: tre mani saltate, sconfitta a tavolino")
+	_check((scene.get_node(^"%OpponentShout") as Label).text == "Chi non tira la mano, perde il tavolo!",
+			"tavolino: l'avversario dice la sua frase")
+	_check((scene.get_node(^"%MessageLabel") as Label).text.contains("tavolino"), "tavolino: messaggio di sconfitta")
+	(scene.get_node(^"%ContinueButton") as Button).pressed.emit()
+	_check(finished == [[false, 0, 0, true]], "tavolino: murra_finished(false, 0, 0, true)")
 	scene.queue_free()
 	await get_tree().process_frame
 
 
 func _test_scene_three_points() -> void:
 	# L'avversario mostra sempre 2 dita e dichiara 4 (vince se il giocatore mostra 2).
-	var scene: MurraMinigame = _new_scene({
-		"points_to_win": 3,
-		"opponent": ScriptedOpponent.new([_move(2, 4)]),
-		"countdown_step_duration": 0.0,
-	})
-	if scene == null:
-		return
-	await get_tree().process_frame
+	var started: Array = []
 	var results: Array[Dictionary] = []
 	var finished: Array = []
-	scene.hand_resolved.connect(func(result: Dictionary) -> void: results.append(result))
-	scene.murra_finished.connect(func(won: bool, p: int, o: int) -> void: finished.append([won, p, o]))
-	var confirm: Button = scene.get_node(^"%ConfirmButton")
-	var next_button: Button = scene.get_node(^"%NextButton")
+	var scene: MurraMinigame = _new_scene({
+		"profile": _test_profile("Sfidante", "..."),
+		"points_to_win": 3,
+		"opponent": ScriptedOpponent.new([_move(2, 4)]),
+		"beat_duration": 0.25,
+		"result_duration": 0.05,
+	}, started, results, finished)
+	if scene == null:
+		return
 
-	# Giocatore: punto, pari (entrambi), nulla, punto avversario x3.
-	var plays: Array[Array] = [[1, 3], [2, 4], [3, 4], [2, 3], [2, 3], [2, 3]]
+	# [dita, dita previste dell'avversario]: punto, pari, nulla, saltata, tre punti avversari.
+	var plays: Array[Array] = [[1, 2], [2, 2], [3, 1], [], [2, 1], [2, 1], [2, 1]]
 	for i: int in plays.size():
-		_choose(scene, plays[i][0], plays[i][1])
-		_press(confirm)
-		await _wait_results(results, i + 1)
-		if i < plays.size() - 1:
-			_check(next_button.visible and not next_button.disabled, "scena a 3: «Prossima mano» dopo la mano %d" % (i + 1))
-			_press(next_button)
-			_press(next_button)  # doppio tocco innocuo
-	_check(results.size() == 6, "scena a 3: giocate 6 mani")
+		await _wait_size(started, i + 1)
+		if not plays[i].is_empty():
+			_select(scene, plays[i][0], plays[i][1])
+		await _wait_size(results, i + 1)
 	var outcomes: Array[int] = []
 	for result: Dictionary in results:
 		outcomes.append(result["outcome"])
 	_check(outcomes == [MurraRules.Outcome.PLAYER, MurraRules.Outcome.BOTH, MurraRules.Outcome.NOBODY,
-			MurraRules.Outcome.OPPONENT, MurraRules.Outcome.OPPONENT, MurraRules.Outcome.OPPONENT],
-			"scena a 3: esiti attesi (punto, pari, nulla, tre punti avversari)")
-	_check(not next_button.visible and confirm.disabled, "scena a 3: niente nuove mani a sfida finita")
+			MurraRules.Outcome.MISSED, MurraRules.Outcome.OPPONENT, MurraRules.Outcome.OPPONENT,
+			MurraRules.Outcome.OPPONENT], "scena a 3: mani che si susseguono da sole con gli esiti attesi")
+	await get_tree().create_timer(0.2).timeout
+	_check(results.size() == 7 and started.size() == 7, "scena a 3: niente nuove mani a sfida finita")
 	(scene.get_node(^"%ContinueButton") as Button).pressed.emit()
-	_check(finished == [[false, 1, 3]], "scena a 3: murra_finished(false, 1, 3)")
+	_check(finished == [[false, 1, 3, false]], "scena a 3: murra_finished(false, 1, 3, false)")
+	scene.queue_free()
+	await get_tree().process_frame
+
+
+func _test_scene_speedup() -> void:
+	var profile: MurraOpponentProfile = _test_profile("Veloce", "Troppo lento!")
+	profile.beat_duration = 0.3
+	profile.speedup_step = 0.1
+	profile.min_beat_duration = 0.15
+	var started: Array = []
+	var results: Array[Dictionary] = []
+	var finished: Array = []
+	var scene: MurraMinigame = _new_scene({
+		"profile": profile,
+		"opponent": ScriptedOpponent.new([_move(2, 4)]),
+		"result_duration": 0.03,
+	}, started, results, finished)
+	if scene == null:
+		return
+	_check((scene.get_node(^"%TargetLabel") as Label).text.contains("ritmo crescente"), "ritmo crescente: indicato in alto")
+	await _wait_size(results, 3)
+	var beats: Array[float] = []
+	for entry: Array in started:
+		beats.append(entry[1])
+	_check(beats.size() == 3 and is_equal_approx(beats[0], 0.3) and is_equal_approx(beats[1], 0.2)
+			and is_equal_approx(beats[2], 0.15), "ritmo crescente: battiti 0.3, 0.2, 0.15 (minimo) — %s" % str(beats))
 	scene.queue_free()
 	await get_tree().process_frame
 

@@ -64,13 +64,13 @@ Deve finire con `SMOKE TEST: OK (0 fallimenti)`. Alcune righe `ERROR`/`WARNING` 
 
 **Lancialo dopo ogni modifica ai dialoghi**: il validatore trova da solo nodi sbagliati, personaggi o oggetti inesistenti, effetti scritti male, nodi irraggiungibili e scelte che possono bloccare il giocatore.
 
-Il minigioco della Murra ha un test a parte (regole, sfide simulate, IA casuale, scena):
+Il minigioco della Murra ha un test a parte (regole, mani saltate, profili degli avversari, sfide simulate, IA casuale, scena a ritmo):
 
 ```powershell
 & "C:\percorso\Godot_v4.7.2-stable_win64_console.exe" --headless --path . res://tests/murra_test.tscn
 ```
 
-Deve finire con `MURRA TEST: OK (0 fallimenti)`. Sono normali una riga `ERROR` ("mossa dell'avversario non valida") e una `WARNING` ("punti per vincere non validi"), che vengono da test voluti.
+Deve finire con `MURRA TEST: OK (0 fallimenti)`. Sono normali una riga `ERROR` ("mossa dell'avversario non valida") e due `WARNING` ("punti per vincere non validi" e "avversario 'inesistente' non trovato"), che vengono da test voluti.
 
 ---
 
@@ -223,12 +223,23 @@ Lo smoke test controlla che ogni zona sia nel registro e che ogni location abbia
 
 ## Minigioco della Murra
 
-Sfida a due (giocatore contro avversario IA) con le regole della Murra: ognuno mostra da 1 a 5 dita e dichiara la somma; fa un punto solo chi indovina la somma esatta. Si gioca fino a un numero di punti stabilito (3 di solito, 1 per la "Murra secca").
+Sfida a due, frenetica, tra giocatore e avversario IA con le regole della Murra: ognuno mostra da 1 a 5 dita e dichiara la somma; fa un punto solo chi indovina la somma esatta. Si gioca fino a un numero di punti stabilito (3 di solito, 1 per la "Murra secca").
 
-- **Provarla:** apri `scenes/minigames/murra/MurraMinigame.tscn` e premi **F6**. Nell'Inspector puoi cambiare **Points To Win**, il nome dell'avversario e la durata del countdown. Avviata da sola, a fine sfida "Continua" fa ricominciare.
-- **Usarla nel gioco:** istanziala (o aprila con `SceneManager.open_overlay`) passando i parametri con `receive_params({"points_to_win": 3, "opponent_name": "Oste"})`, e collega il segnale `murra_finished(player_won, player_points, opponent_points)`, emesso quando il giocatore tocca "Continua": è chi la ospita a chiuderla in quel momento. Il minigioco non tocca `GameState` né `SceneManager`: premi e karma li decide chi lo ospita. Attenzione: aperta come overlay, il tasto indietro la chiude senza emettere il segnale.
-- **File:** `MurraRules.gd` (regole pure), `MurraMatch.gd` (una sfida: punteggi, storico, fine), `MurraOpponent.gd` (interfaccia dell'IA), `MurraRandomOpponent.gd` (IA casuale), `MurraMinigame.tscn/.gd` (interfaccia). Le mani sono in `assets/minigames/murra/hand_<dita>.png`; quella dell'avversario è specchiata.
-- **Nuova strategia per l'avversario:** crea una classe che estende `MurraOpponent` e ridefinisce `choose_move(state) -> {"fingers": int, "guess": int}`. `state` contiene punteggi e storico delle mani già giocate (mai la mossa del giocatore per la mano in corso). Passala con il parametro `opponent` o con `set_opponent()`. Una mossa non valida viene rifiutata e segnalata con un errore.
+**Come si gioca.** Ogni mano dura un battito di 2 secondi ("Uno… Due… Tre…" e una barra che si svuota). Le dita si scelgono con il pollice sinistro (colonna "Dita") e la somma con il destro (colonna "Somma"); si può cambiare fino all'ultimo e non c'è un pulsante di conferma. Allo scadere le mani si rivelano da sole, con le somme gridate nei fumetti; l'esito resta a schermo 1 secondo e poi riparte la mano successiva. I pulsanti della somma mostrano sempre e solo le somme valide; scelti prima delle dita compaiono come "+1"…"+5" (le dita previste dell'avversario). Chi non sceglie in tempo salta la mano (nessun punto per nessuno); **tre mani saltate di fila fanno perdere a tavolino**, e l'avversario dice la sua frase.
+
+**Avversari** (`data/murra_opponents.json`). Ogni avversario ha:
+- `name`: il nome mostrato;
+- `strategy`: per ora solo `"random"`;
+- `forfeit_line`: la frase detta quando il giocatore perde a tavolino;
+- `beat_duration` (facoltativo): secondi per scegliere, 2 se manca;
+- `speedup` (facoltativo): `{"step": 0.1, "min_beat_duration": 1.2}` fa accelerare il battito di 0,1 secondi a ogni mano, fino a 1,2. Mettilo solo agli avversari forti.
+
+`sfidante` è il profilo predefinito; `prova_veloce` è un esempio con il ritmo crescente. Il test della Murra controlla che il file sia scritto bene (chiavi sconosciute, valori fuori range).
+
+- **Provarla:** apri `scenes/minigames/murra/MurraMinigame.tscn` e premi **F6**. Nell'Inspector puoi cambiare **Opponent Id** (ad esempio `prova_veloce`), **Points To Win** e **Result Duration**. Avviata da sola, a fine sfida "Continua" fa ricominciare.
+- **Usarla nel gioco:** istanziala (o aprila con `SceneManager.open_overlay`) passando i parametri con `receive_params({"opponent_id": "oste", "points_to_win": 3})`, e collega il segnale `murra_finished(player_won, player_points, opponent_points, forfeited)`, emesso quando il giocatore tocca "Continua": è chi la ospita a chiuderla in quel momento. Ci sono anche `hand_started(hand_number, beat_duration)` e `hand_resolved(result)`, utili per suoni o reazioni. Il minigioco non tocca `GameState` né `SceneManager`: premi e karma li decide chi lo ospita. Attenzione: aperta come overlay, il tasto indietro la chiude senza emettere il segnale.
+- **File:** `MurraRules.gd` (regole pure), `MurraMatch.gd` (una sfida: punteggi, mani saltate, storico, fine), `MurraOpponent.gd` (interfaccia dell'IA), `MurraRandomOpponent.gd` (IA casuale), `MurraOpponentProfile.gd` (profili degli avversari), `MurraMinigame.tscn/.gd` (interfaccia). Le mani sono in `assets/minigames/murra/hand_<dita>.png`; quella dell'avversario è specchiata. Le grida dei fumetti sono nella costante `SHOUTS` di `MurraMinigame.gd`.
+- **Nuova strategia per l'avversario:** crea una classe che estende `MurraOpponent` e ridefinisce `choose_move(state) -> {"fingers": int, "guess": int}`. `state` contiene punteggi, mani saltate e storico delle mani già giocate (mai la mossa del giocatore per la mano in corso). Aggiungi il suo nome in `STRATEGIES` e in `create_opponent()` di `MurraOpponentProfile.gd`, così si può usare nel JSON. Una mossa non valida viene rifiutata e segnalata con un errore.
 
 ---
 

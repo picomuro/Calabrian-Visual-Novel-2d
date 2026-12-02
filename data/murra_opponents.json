@@ -1,0 +1,26 @@
+{
+	"_descrizione": "Avversari della Murra. Campi: name, strategy (per ora solo \"random\"), forfeit_line (frase detta quando il giocatore perde a tavolino saltando 3 mani di fila), beat_duration facoltativo (secondi per scegliere, default 2), speedup facoltativo ({step: secondi tolti a ogni mano, min_beat_duration: minimo}). 'sfidante' è il profilo predefinito. Le frasi sono segnaposto da riscrivere.",
+	"opponents": {
+		"sfidante": {
+			"name": "Sfidante",
+			"strategy": "random",
+			"forfeit_line": "Se non tiri la mano, la sfida è mia!"
+		},
+		"oste": {
+			"name": "Oste",
+			"strategy": "random",
+			"forfeit_line": "Tre giri senza tirare la mano? Allora il vino lo paghi tu!"
+		},
+		"prova_veloce": {
+			"_nota": "Esempio di avversario forte con ritmo crescente: copia il campo speedup sul personaggio che vuoi.",
+			"name": "Sfidante veloce",
+			"strategy": "random",
+			"forfeit_line": "Troppo lento per stare al mio passo!",
+			"beat_duration": 2.0,
+			"speedup": {
+				"step": 0.1,
+				"min_beat_duration": 1.2
+			}
+		}
+	}
+}
