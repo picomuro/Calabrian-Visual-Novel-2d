@@ -150,6 +150,9 @@ func _on_runner_dialogue_finished(exit_target: String) -> void:
 	_input_locked = true
 	if exit_target.begins_with(DialogueRunner.EXIT_LOCATION_PREFIX):
 		SceneManager.go_to_location(exit_target.trim_prefix(DialogueRunner.EXIT_LOCATION_PREFIX))
+	elif exit_target.begins_with(DialogueRunner.EXIT_MURRA_PREFIX):
+		# La Murra si gioca davanti allo stesso sfondo del dialogo.
+		SceneManager.go_to_murra(exit_target.trim_prefix(DialogueRunner.EXIT_MURRA_PREFIX), _runner.current_background)
 	else:
 		SceneManager.go_to_map()
 

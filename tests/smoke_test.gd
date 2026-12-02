@@ -159,7 +159,7 @@ func _test_validator() -> void:
 				"effects": {"karma": 2, "stats": {"forza": 1}, "items": {"moneta": 1}, "flags": ["visto"]}, "text": "Ciao.", "next": "b"},
 			"b": {"background": {"image": "res://assets/backgrounds/spiaggia.webp", "color": "black"}, "text": "Scegli.",
 				"choices": [{"text": "Vai", "next": "@location:spiaggia", "requires": {"karma": {"min": 1, "axis": "main"}, "karma_tier": ["neutro", "buono"], "items": ["moneta"], "flags": {"visto": true}}},
-					{"text": "Resta", "next": "@end"}],
+					{"text": "Resta", "next": "@end"}, {"text": "Sfida", "next": "@murra:sfidante"}],
 				"branches": [{"requires": {"stats": {"forza": 2}}, "next": "@map"}]},
 		},
 	}
@@ -176,7 +176,7 @@ func _test_validator() -> void:
 		"nodes": {
 			"a": {"background": "res://non/esiste_sfondo.webp", "characters": {"left": {"id": "lia", "expression": "arrabbiata"}},
 				"effects": {"karma": {"altro_asse": 1}, "stats": {"magia": 1}, "items": {"spada": 1}, "flags": {"x": "si"}, "soldi": 3},
-				"text": "...", "next": "@location:inesistente"},
+				"text": "...", "next": "@location:inesistente", "choices": [{"text": "Murra", "next": "@murra:nessuno"}, {"text": "Murra vuota", "next": "@murra:"}]},
 			"b": {"background": "verdastro", "text": "...", "next": "a",
 				"choices": [{"text": "C", "next": "a", "requires": {"karma": {"minimo": 1}, "karma_tier": "santo", "livello": 2}, "effects": {"stats": {"forza": "tanto"}}}],
 				"branches": [{"requires": {"items": ["spada"]}, "next": "a"}]},
@@ -195,6 +195,8 @@ func _test_validator() -> void:
 		"il flag 'x' deve valere true o false": "flag non booleano",
 		"effetto sconosciuto 'soldi'": "effetto sconosciuto",
 		"location 'inesistente'": "location di uscita inesistente",
+		"l'avversario 'nessuno'": "avversario della Murra inesistente",
+		"'@murra:' senza id di avversario": "uscita Murra senza avversario",
 		"chiave 'minimo' non valida in 'karma'": "chiave karma sbagliata",
 		"fascia di karma 'santo'": "fascia sconosciuta",
 		"requisito sconosciuto 'livello'": "requisito sconosciuto",
@@ -222,7 +224,7 @@ func _test_registry() -> void:
 	GameRegistry.reload()
 	var issues: PackedStringArray = GameRegistry.validate()
 	_check(issues.is_empty(), "registro: personaggi e location validi %s" % [issues])
-	_check(GameRegistry.get_characters().size() == 9 and GameRegistry.has_character("padre") and not GameRegistry.get_characters().has("_descrizione"), "registro: 9 personaggi, note '_' ignorate")
+	_check(GameRegistry.get_characters().size() == 10 and GameRegistry.has_character("padre") and GameRegistry.has_character("peppe") and not GameRegistry.get_characters().has("_descrizione"), "registro: 10 personaggi, note '_' ignorate")
 	_check(GameRegistry.get_location_name("giardino_botanico") == "Giardino Botanico" and GameRegistry.get_location_name("sconosciuta") == "Sconosciuta", "registro: nomi delle location")
 	for file_name: String in DirAccess.get_files_at("res://data/dialogues"):
 		if file_name.get_extension() == "json":
@@ -490,7 +492,7 @@ func _test_map_scene(game_state: Node) -> void:
 		_check(zone_issues.is_empty(), "mappa: requisiti validi per la zona '%s' %s" % [zone.location_id, zone_issues])
 		# Nel test la MapScene non deve cambiare scena davvero: scollego il suo gestore.
 		zone.zone_selected.disconnect(Callable(scene, &"_on_zone_selected"))
-	_check(zones.size() == 5 and zones.has("viaggio_soverato") and zones.has("spiaggia") and zones.has("giardinetti") and zones.has("giardino_botanico") and zones.has("loft"), "mappa: 5 zone")
+	_check(zones.size() == 6 and zones.has("viaggio_soverato") and zones.has("spiaggia") and zones.has("giardinetti") and zones.has("giardino_botanico") and zones.has("loft") and zones.has("saletta"), "mappa: 6 zone")
 	if not zones.has("loft"):
 		scene.queue_free()
 		return
@@ -786,14 +788,32 @@ func _test_navigation(game_state: Node) -> void:
 	var murra_buttons: Array[Button] = get_tree().current_scene.call(&"get_murra_test_buttons")
 	if not murra_buttons.is_empty():
 		murra_buttons.back().pressed.emit()
-	var murra_path: String = get_tree().current_scene.get(&"MURRA_SCENE_PATH")
+	var murra_path: String = sm.MURRA_SCENE_PATH
 	_check(await _wait_for_scene(sm, murra_path), "mappa: il pulsante di prova apre la Murra")
+	_check(get_tree().current_scene.call(&"get_background_texture") == null, "Murra dalla mappa: sfondo predefinito")
 	sm.call(&"_handle_back")
 	var leave_murra: Node = sm.get_overlay(sm.CONFIRM_OVERLAY_PATH)
 	_check(leave_murra != null and get_tree().paused, "Murra: indietro chiede conferma e mette in pausa")
 	if leave_murra != null:
 		leave_murra.emit_signal(&"confirmed")
 	_check(await _wait_for_scene(sm, sm.MAP_SCENE_PATH) and not get_tree().paused, "Murra: conferma riporta alla mappa")
+
+	# 8b. Uscita "@murra:<id>" da un dialogo: Murra con lo sfondo del dialogo, a fine sfida mappa.
+	var saletta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogues/saletta.json"))
+	var saletta_background: Variant = saletta["nodes"]["inizio"]["background"]
+	var to_murra: String = _write_temp_dialogue("verso_murra", {"id": "t", "start": "a", "nodes": {"a": {"background": saletta_background, "text": "Sfida!", "next": "@murra:peppe"}}})
+	sm.change_scene(sm.DIALOGUE_SCENE_PATH, {"dialogue_path": to_murra})
+	await _wait_for_scene(sm, sm.DIALOGUE_SCENE_PATH)
+	get_tree().current_scene.call(&"_on_tap")
+	get_tree().current_scene.call(&"_on_tap")
+	_check(await _wait_for_scene(sm, murra_path), "dialogo: @murra apre la Murra")
+	var murra: Node = get_tree().current_scene
+	var expected_texture: Texture2D = load(str(saletta_background["image"]))
+	_check(murra.call(&"get_background_texture") == expected_texture, "dialogo: la Murra ha lo sfondo del dialogo")
+	_check((murra.get_node(^"%OpponentScoreLabel") as Label).text.begins_with("Peppe"), "dialogo: avversario della Murra dal dialogo (Peppe)")
+	murra.emit_signal(&"murra_finished", true, 3, 1, false)
+	_check(await _wait_for_scene(sm, sm.MAP_SCENE_PATH), "Murra: a fine sfida si torna alla mappa")
+	DirAccess.remove_absolute(to_murra)
 
 	# 9. Ritorno sulla mappa = salvataggio automatico (slot "auto").
 	var save_manager: Node = get_tree().root.get_node(^"/root/SaveManager")

@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scenes/minigames/murra/MurraMinigame.gd" id="1_murra"]
 [ext_resource type="Script" path="res://scenes/ui/SafeAreaMargin.gd" id="2_safe"]
-[ext_resource type="Texture2D" path="res://assets/minigames/murra/sfondo_murra.webp" id="3_bg"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_table"]
 content_margin_left = 24.0
@@ -55,6 +54,7 @@ grow_vertical = 2
 script = ExtResource("1_murra")
 
 [node name="Background" type="ColorRect" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -64,6 +64,8 @@ grow_vertical = 2
 color = Color(0.09, 0.07, 0.09, 1)
 
 [node name="BackgroundImage" type="TextureRect" parent="."]
+unique_name_in_owner = true
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -71,11 +73,12 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("3_bg")
 expand_mode = 1
 stretch_mode = 6
 
 [node name="BackgroundShade" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

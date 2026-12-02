@@ -19,7 +19,6 @@ const TOAST_VISIBLE_TIME: float = 2.5
 const TOAST_FADE_TIME: float = 0.25
 const GAME_MENU_PATH: String = "res://scenes/ui/GameMenuOverlay.tscn"
 const INVENTORY_PATH: String = "res://scenes/ui/InventoryOverlay.tscn"
-const MURRA_SCENE_PATH: String = "res://scenes/minigames/murra/MurraMinigame.tscn"
 
 var _toast_tween: Tween
 
@@ -57,10 +56,10 @@ func open_game_menu() -> Node:
 	return menu
 
 
-## Apre la Murra di prova contro l'avversario [param opponent_id] (barra di debug).
-## A fine partita "Continua" ne fa iniziare un'altra; si torna alla mappa col tasto indietro.
+## Apre la Murra di prova contro l'avversario [param opponent_id] (barra di debug),
+## con lo sfondo predefinito del minigioco. A fine sfida si torna alla mappa.
 func open_murra_test(opponent_id: String) -> void:
-	SceneManager.change_scene(MURRA_SCENE_PATH, {"opponent_id": opponent_id})
+	SceneManager.go_to_murra(opponent_id)
 
 
 ## Pulsanti della barra di prova della Murra (vuota fuori dalle build di debug).

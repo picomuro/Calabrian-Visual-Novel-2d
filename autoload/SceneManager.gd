@@ -4,6 +4,7 @@ extends Node
 ## - change_scene(path, params): dissolvenza al nero, caricamento in background,
 ##   sostituzione della scena corrente, dissolvenza di ritorno.
 ## - go_to_location(id): apre la DialogueScene con res://data/dialogues/<id>.json.
+## - go_to_murra(id, sfondo): apre il minigioco della Murra; a fine sfida si torna alla mappa.
 ## - open_overlay(path): istanzia una scena (inventario, HUD, conferme...) sopra il gioco.
 ## - ask_confirmation(...): finestra modale "Sei sicuro?" che mette in pausa il gioco.
 ##
@@ -31,6 +32,7 @@ signal navigation_failed(target: String, reason: String)
 const MAP_SCENE_PATH: String = "res://scenes/map/MapScene.tscn"
 const DIALOGUE_SCENE_PATH: String = "res://scenes/dialogue/DialogueScene.tscn"
 const CONFIRM_OVERLAY_PATH: String = "res://scenes/ui/ConfirmOverlay.tscn"
+const MURRA_SCENE_PATH: String = "res://scenes/minigames/murra/MurraMinigame.tscn"
 
 const FADE_DURATION: float = 0.35
 const FADE_COLOR: Color = Color.BLACK
@@ -43,6 +45,8 @@ const EXIT_GAME_MESSAGE: String = "Vuoi uscire dal gioco?"
 const EXIT_GAME_CONFIRM: String = "Esci"
 const LEAVE_DIALOGUE_MESSAGE: String = "Tornare alla mappa?\nIl dialogo in corso verrà interrotto."
 const LEAVE_DIALOGUE_CONFIRM: String = "Torna alla mappa"
+const LEAVE_MURRA_MESSAGE: String = "Tornare alla mappa?
+La sfida in corso verrà interrotta."
 const CANCEL_TEXT: String = "Annulla"
 
 
@@ -63,6 +67,7 @@ func _ready() -> void:
 	# Continua a funzionare anche se il gioco viene messo in pausa (overlay modali).
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_layers()
+	scene_changed.connect(_on_scene_changed)
 
 
 func _build_layers() -> void:
@@ -138,6 +143,20 @@ func go_to_location(location_id: String) -> void:
 	change_scene(DIALOGUE_SCENE_PATH, {"location_id": location_id, "dialogue_path": dialogue_path})
 
 
+## Apre il minigioco della Murra contro [param opponent_id] (profilo in
+## data/murra_opponents.json). [param background] è lo sfondo della scena da cui
+## parte, nello stesso formato del campo "background" dei dialoghi (null = predefinito).
+## Quando il giocatore tocca "Continua" a fine sfida si torna alla mappa.
+func go_to_murra(opponent_id: String, background: Variant = null) -> void:
+	if is_transitioning:
+		_defer_navigation(go_to_murra.bind(opponent_id, background))
+		return
+	var params: Dictionary = {"opponent_id": opponent_id}
+	if background != null:
+		params["background"] = background
+	change_scene(MURRA_SCENE_PATH, params)
+
+
 ## Torna alla mappa.
 func go_to_map() -> void:
 	if is_transitioning:
@@ -177,6 +196,21 @@ func _fail_navigation(target: String, reason: String) -> void:
 	navigation_failed.emit(target, reason)
 	if target != MAP_SCENE_PATH and not is_on_map():
 		go_to_map()
+
+
+## Collega la fine dei minigiochi al ritorno sulla mappa (i minigiochi non conoscono SceneManager).
+func _on_scene_changed(new_scene: Node) -> void:
+	if new_scene.has_signal(&"murra_finished"):
+		new_scene.connect(&"murra_finished", _on_murra_finished)
+
+
+func _on_murra_finished(_player_won: bool, _player_points: int, _opponent_points: int, _forfeited: bool) -> void:
+	go_to_map()
+
+
+func _is_murra_open() -> bool:
+	var current: Node = get_tree().current_scene
+	return current != null and current.scene_file_path == MURRA_SCENE_PATH
 
 
 func _replace_current_scene(new_scene: Node) -> void:
@@ -314,6 +348,8 @@ func _handle_back() -> void:
 		return
 	if is_on_map():
 		ask_confirmation(EXIT_GAME_MESSAGE, EXIT_GAME_CONFIRM, CANCEL_TEXT, get_tree().quit)
+	elif _is_murra_open():
+		ask_confirmation(LEAVE_MURRA_MESSAGE, LEAVE_DIALOGUE_CONFIRM, CANCEL_TEXT, go_to_map)
 	else:
 		ask_confirmation(LEAVE_DIALOGUE_MESSAGE, LEAVE_DIALOGUE_CONFIRM, CANCEL_TEXT, go_to_map)
 

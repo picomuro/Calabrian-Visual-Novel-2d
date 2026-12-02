@@ -56,6 +56,7 @@ func _run() -> void:
 	await _test_scene_forfeit()
 	await _test_scene_three_points()
 	await _test_scene_speedup()
+	await _test_scene_background()
 
 	print("MURRA TEST: %s (%d fallimenti)" % ["OK" if _failures == 0 else "FALLITO", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -560,6 +561,31 @@ func _test_scene_speedup() -> void:
 			and is_equal_approx(beats[2], 0.15), "ritmo crescente: battiti 0.3, 0.2, 0.15 (minimo) — %s" % str(beats))
 	scene.queue_free()
 	await get_tree().process_frame
+
+
+## Sfondo passato da chi lancia la sfida: immagine (scurita), solo colore, immagine mancante.
+func _test_scene_background() -> void:
+	var image_path: String = "res://assets/backgrounds/saletta.webp"
+	var cases: Array[Dictionary] = [
+		{"background": {"image": image_path, "color": "#123456"}, "image": true, "color": Color("#123456"), "label": "immagine e colore"},
+		{"background": image_path, "image": true, "color": null, "label": "solo immagine"},
+		{"background": "#204060", "image": false, "color": Color("#204060"), "label": "solo colore"},
+		{"background": "res://non/esiste.webp", "image": false, "color": null, "label": "immagine mancante: resta il colore"},
+		{"image": false, "color": null, "label": "nessuno sfondo: predefinito"},
+	]
+	for case: Dictionary in cases:
+		var params: Dictionary = {"result_duration": 0.0}
+		if case.has("background"):
+			params["background"] = case["background"]
+		var scene: MurraMinigame = _new_scene(params, [], [], [])
+		if scene == null:
+			return
+		var has_image: bool = scene.get_background_texture() != null
+		var shade_visible: bool = (scene.get_node(^"%BackgroundShade") as CanvasItem).visible
+		var color_ok: bool = case["color"] == null or (scene.get_node(^"%Background") as ColorRect).color.is_equal_approx(case["color"])
+		_check(has_image == case["image"] and shade_visible == case["image"] and color_ok, "sfondo: %s" % case["label"])
+		scene.queue_free()
+		await get_tree().process_frame
 
 #endregion
 

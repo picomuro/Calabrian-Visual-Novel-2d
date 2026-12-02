@@ -20,6 +20,9 @@ extends Control
 ##   opponent: MurraOpponent (sostituisce la strategia del profilo)
 ##   beat_duration: float (sostituisce il ritmo del profilo, senza accelerazione)
 ##   result_duration: float (secondi in cui resta l'esito, default 1)
+##   background: sfondo della scena da cui parte la sfida, nello stesso formato dei
+##     dialoghi: "#rrggbb", "res://immagine" oppure {image, color}. Senza, resta il
+##     colore scuro predefinito. L'immagine viene scurita un po' per la leggibilità.
 ## Avviata da sola (F6) usa i valori esportati, e "Continua" fa ricominciare.
 
 
@@ -61,6 +64,8 @@ var _profile: MurraOpponentProfile
 var _opponent_override: MurraOpponent = null
 ## > 0: battito fisso al posto di quello del profilo (usato dai test).
 var _beat_override: float = -1.0
+## Sfondo ricevuto da receive_params (null = predefinito).
+var _background: Variant = null
 var _match: MurraMatch
 var _phase: Phase = Phase.CHOOSING
 ## Dita scelte (0 = nessuna).
@@ -95,6 +100,9 @@ var _shake_tween: Tween
 @onready var _guess_box: VBoxContainer = %GuessBox
 @onready var _continue_button: Button = %ContinueButton
 @onready var _table: Control = %Table
+@onready var _background_color: ColorRect = %Background
+@onready var _background_image: TextureRect = %BackgroundImage
+@onready var _background_shade: ColorRect = %BackgroundShade
 
 
 ## Chiamato da SceneManager (o da chi istanzia la scena) prima di _ready().
@@ -115,16 +123,49 @@ func receive_params(params: Dictionary) -> void:
 		_beat_override = maxf(float(params["beat_duration"]), 0.05)
 	if params.has("result_duration"):
 		result_duration = maxf(float(params["result_duration"]), 0.0)
+	if params.has("background"):
+		_background = params["background"]
 
 
 func _ready() -> void:
 	if _profile == null:
 		_profile = MurraOpponentProfile.load_profile(opponent_id)
+	_apply_background(_background)
 	_load_hand_textures()
 	_build_choice_buttons()
 	_continue_button.pressed.connect(_on_continue_pressed)
 	_opponent_hand.flip_h = true  # le due mani si guardano
 	_start_match()
+
+
+## Mostra lo sfondo [param background] ("#rrggbb", "res://immagine" o {image, color}).
+## Un'immagine che non esiste viene ignorata e resta il colore.
+func _apply_background(background: Variant) -> void:
+	var image_path: String = ""
+	var color_text: String = ""
+	if background is Dictionary:
+		image_path = str(background.get("image", ""))
+		color_text = str(background.get("color", ""))
+	elif background is String:
+		if (background as String).begins_with("res://"):
+			image_path = background
+		else:
+			color_text = background
+	elif background != null:
+		push_warning("MurraMinigame: sfondo non valido (%s)." % str(background))
+	if not color_text.is_empty():
+		_background_color.color = Color.from_string(color_text, _background_color.color)
+	var texture: Texture2D = null
+	if not image_path.is_empty() and ResourceLoader.exists(image_path):
+		texture = load(image_path) as Texture2D
+	_background_image.texture = texture
+	_background_image.visible = texture != null
+	_background_shade.visible = texture != null
+
+
+## Immagine di sfondo mostrata (null = solo colore). Usato dai test.
+func get_background_texture() -> Texture2D:
+	return _background_image.texture if _background_image.visible else null
 
 
 func _process(delta: float) -> void:

@@ -71,6 +71,14 @@
 				"arrabbiato": "res://assets/characters/oste/arrabbiato.png"
 			}
 		},
+		"peppe": {
+			"name": "Peppe",
+			"color": "#d9a441",
+			"default_expression": "default",
+			"expressions": {
+				"default": "res://assets/characters/padre/padre.webp"
+			}
+		},
 		"mirta": {
 			"name": "Mirta",
 			"color": "#6a8fbf",

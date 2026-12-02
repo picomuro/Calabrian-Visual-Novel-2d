@@ -1,0 +1,53 @@
+{
+	"id": "saletta",
+	"start": "inizio",
+	"_nota": "Dialogo segnaposto: Peppe sfida il giocatore a Murra.",
+	"nodes": {
+		"inizio": {
+			"background": {"image": "res://assets/backgrounds/saletta.webp", "color": "#3a2a24"},
+			"clear_characters": true,
+			"text": "Una saletta in fondo al vicolo. Sui muri, graffiti di ogni colore.",
+			"next": "peppe_01"
+		},
+		"peppe_01": {
+			"characters": {"center": "peppe"},
+			"speaker": "peppe",
+			"text": "Ohi! Tu, sì, proprio tu. È da un'ora che giri qui intorno con la faccia di chi si annoia.",
+			"next": "peppe_02"
+		},
+		"peppe_02": {
+			"speaker": "peppe",
+			"text": "Io sono Peppe. In questo vicolo a murra non mi ha mai battuto nessuno, nemmeno mio nonno.",
+			"next": "sfida"
+		},
+		"sfida": {
+			"speaker": "peppe",
+			"text": "Allora, ci facciamo una partita? Tre punti, e due secondi per mano: se ci pensi troppo, hai già perso!",
+			"choices": [
+				{"text": "Accetto la sfida!", "next": "accetta"},
+				{"text": "Come si gioca?", "next": "regole_01"},
+				{"text": "Un'altra volta.", "next": "rifiuta"}
+			]
+		},
+		"regole_01": {
+			"speaker": "peppe",
+			"text": "Facile: butti da una a cinque dita e gridi quanto fanno le dita di tutti e due. Se indovini solo tu, punto tuo.",
+			"next": "regole_02"
+		},
+		"regole_02": {
+			"speaker": "peppe",
+			"text": "Le dita le scegli a sinistra, la somma a destra. E sbrigati, che io non aspetto!",
+			"next": "sfida"
+		},
+		"accetta": {
+			"speaker": "peppe",
+			"text": "Così mi piaci! Tira fuori la mano... uno, due, tre!",
+			"next": "@murra:peppe"
+		},
+		"rifiuta": {
+			"speaker": "peppe",
+			"text": "Hai paura, eh? Quando trovi il coraggio, sai dove trovarmi.",
+			"next": "@map"
+		}
+	}
+}

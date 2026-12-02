@@ -28,7 +28,7 @@ extends Node
 ##       "choices": [ {"text": "...", "next": "...", "effects": {...},
 ##                     "requires": {...}, "hidden_if_locked": false, "repeat": false} ],
 ##       "branches": [ {"requires": {...}, "next": "..."} ],  # primo che vale vince
-##       "next": "altro_nodo" | "@end" | "@map" | "@location:<id>"
+##       "next": "altro_nodo" | "@end" | "@map" | "@location:<id>" | "@murra:<avversario>"
 ##     }
 ##   }
 ## }
@@ -46,7 +46,8 @@ signal character_hidden(slot: String)
 signal line_ready(speaker_id: String, speaker_name: String, speaker_color: Color, text: String)
 ## Scelte da mostrare: ognuna è {index, text, available, locked_reason}.
 signal choices_ready(choices: Array[Dictionary])
-## Fine dialogo. [param exit_target]: "@end", "@map" oppure "@location:<id>".
+## Fine dialogo. [param exit_target]: "@end", "@map", "@location:<id>" oppure
+## "@murra:<id avversario>" (sfida a Murra con lo sfondo corrente, poi mappa).
 signal dialogue_finished(exit_target: String)
 
 
@@ -54,6 +55,8 @@ const SLOTS: Array[String] = ["left", "center", "right"]
 const EXIT_END: String = "@end"
 const EXIT_MAP: String = "@map"
 const EXIT_LOCATION_PREFIX: String = "@location:"
+## Uscita verso il minigioco della Murra: "@murra:<id in data/murra_opponents.json>".
+const EXIT_MURRA_PREFIX: String = "@murra:"
 ## Suffisso della chiave degli effetti delle scelte (vedi _apply_effects).
 const CHOICE_EFFECTS_SUFFIX: String = "#scelta"
 ## Protezione da cicli infiniti tra nodi senza testo né scelte.
@@ -66,6 +69,9 @@ enum State { IDLE, WAITING_ADVANCE, WAITING_CHOICE, FINISHED }
 
 var dialogue_id: String = ""
 var state: State = State.IDLE
+## Ultimo sfondo mostrato (stesso formato del campo "background"), null se nessuno.
+## Lo usa chi lancia un minigioco per dargli lo sfondo della scena.
+var current_background: Variant = null
 
 var _start_node: String = ""
 var _nodes: Dictionary = {}
@@ -112,6 +118,7 @@ func load_from_dict(data: Dictionary, fallback_id: String = "") -> bool:
 	if _start_node.is_empty():
 		_start_node = str(_nodes.keys()[0])
 	state = State.IDLE
+	current_background = null
 	for issue: String in validate():
 		push_warning("DialogueRunner [%s]: %s" % [dialogue_id, issue])
 	return true
@@ -233,6 +240,7 @@ func _resolve_next(node: Dictionary) -> String:
 
 func _apply_presentation(node: Dictionary) -> void:
 	if node.has("background"):
+		current_background = node["background"]
 		background_changed.emit(node["background"])
 	if GameState.is_true(node.get("clear_characters", false)):
 		for slot: String in SLOTS:
@@ -502,6 +510,13 @@ func _check_target(issues: PackedStringArray, from_id: String, target: String) -
 			issues.append("il nodo '%s' porta alla location '%s', che non è in %s" % [from_id, location_id, GameRegistry.LOCATIONS_PATH])
 		elif not FileAccess.file_exists(dialogue_path):
 			issues.append("il nodo '%s' porta alla location '%s', che non ha un dialogo (%s)" % [from_id, location_id, dialogue_path])
+		return
+	if target.begins_with(EXIT_MURRA_PREFIX):
+		var opponent_id: String = target.trim_prefix(EXIT_MURRA_PREFIX)
+		if opponent_id.is_empty():
+			issues.append("'%s' senza id di avversario (nodo '%s')" % [target, from_id])
+		elif not MurraOpponentProfile.load_entries().has(opponent_id):
+			issues.append("il nodo '%s' sfida a Murra l'avversario '%s', che non è in %s" % [from_id, opponent_id, MurraOpponentProfile.PROFILES_PATH])
 		return
 	if not _nodes.has(target):
 		issues.append("il nodo '%s' punta a '%s', che non esiste" % [from_id, target])

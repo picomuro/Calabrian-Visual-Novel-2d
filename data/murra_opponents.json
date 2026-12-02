@@ -11,6 +11,11 @@
 			"strategy": "random",
 			"forfeit_line": "Tre giri senza tirare la mano? Allora il vino lo paghi tu!"
 		},
+		"peppe": {
+			"name": "Peppe",
+			"strategy": "random",
+			"forfeit_line": "Ti sei addormentato? A murra chi dorme perde!"
+		},
 		"prova_veloce": {
 			"_nota": "Esempio di avversario forte con ritmo crescente: copia il campo speedup sul personaggio che vuoi.",
 			"name": "Sfidante veloce",

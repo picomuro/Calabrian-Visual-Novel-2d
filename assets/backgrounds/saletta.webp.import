@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4gs72kbuhll7"
-path="res://.godot/imported/sfondo_murra.webp-f66d0b4dabbb1b54b7ca9c91a8b7db9a.ctex"
+uid="uid://dy0rwcwvhw72i"
+path="res://.godot/imported/saletta.webp-eb13048d26c5cef7073566ec17aeaabc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/minigames/murra/sfondo_murra.webp"
-dest_files=["res://.godot/imported/sfondo_murra.webp-f66d0b4dabbb1b54b7ca9c91a8b7db9a.ctex"]
+source_file="res://assets/backgrounds/saletta.webp"
+dest_files=["res://.godot/imported/saletta.webp-eb13048d26c5cef7073566ec17aeaabc.ctex"]
 
 [params]
 
