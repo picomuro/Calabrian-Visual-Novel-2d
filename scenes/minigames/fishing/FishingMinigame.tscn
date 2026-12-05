@@ -1,0 +1,334 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/minigames/fishing/FishingMinigame.gd" id="1_fishing"]
+[ext_resource type="Script" path="res://scenes/ui/SafeAreaMargin.gd" id="2_safe"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_float"]
+bg_color = Color(0.9, 0.18, 0.15, 1)
+border_width_left = 5
+border_width_top = 5
+border_width_right = 5
+border_width_bottom = 5
+border_color = Color(0.98, 0.97, 0.94, 1)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_message"]
+content_margin_left = 28.0
+content_margin_top = 10.0
+content_margin_right = 28.0
+content_margin_bottom = 10.0
+bg_color = Color(0.03, 0.08, 0.13, 0.65)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 18.0
+content_margin_top = 18.0
+content_margin_right = 18.0
+content_margin_bottom = 18.0
+bg_color = Color(0.03, 0.08, 0.13, 0.7)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.75, 0.88, 0.95, 0.6)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_track"]
+bg_color = Color(0.06, 0.25, 0.4, 0.9)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
+bg_color = Color(0.05, 0.06, 0.08, 0.9)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_catch_fill"]
+bg_color = Color(0.45, 0.92, 0.5, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_power_fill"]
+bg_color = Color(0.98, 0.72, 0.3, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="FishingMinigame" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_fishing")
+
+[node name="Background" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.29, 0.5, 0.71, 1)
+
+[node name="BackgroundImage" type="TextureRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Water" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Float" type="Panel" parent="Water"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_right = 56.0
+offset_bottom = 56.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_float")
+
+[node name="BiteLabel" type="Label" parent="Water"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_right = 60.0
+offset_bottom = 120.0
+theme_override_colors/font_color = Color(1, 0.92, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.05, 0, 1)
+theme_override_constants/outline_size = 16
+theme_override_font_sizes/font_size = 110
+text = "!"
+horizontal_alignment = 1
+
+[node name="TouchArea" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_safe")
+
+[node name="Layout" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="TopBar" type="HBoxContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="CatchCountLabel" type="Label" parent="SafeArea/Layout/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.08, 0.13, 1)
+theme_override_constants/outline_size = 12
+theme_override_font_sizes/font_size = 48
+text = "Pescato: 0"
+vertical_alignment = 1
+
+[node name="MessageLabel" type="Label" parent="SafeArea/Layout/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.97, 0.97, 0.95, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_message")
+text = "Tieni premuto per caricare il lancio"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="StopButton" type="Button" parent="SafeArea/Layout/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 90)
+layout_mode = 2
+focus_mode = 0
+text = "Basta così"
+
+[node name="Main" type="HBoxContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="Spacer" type="Control" parent="SafeArea/Layout/Main"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="ReelPanel" type="PanelContainer" parent="SafeArea/Layout/Main"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="ReelColumns" type="HBoxContainer" parent="SafeArea/Layout/Main/ReelPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="Track" type="Panel" parent="SafeArea/Layout/Main/ReelPanel/ReelColumns"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_track")
+
+[node name="Zone" type="ColorRect" parent="SafeArea/Layout/Main/ReelPanel/ReelColumns/Track"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 150.0
+offset_bottom = 200.0
+mouse_filter = 2
+color = Color(0.45, 0.92, 0.5, 0.65)
+
+[node name="FishIcon" type="TextureRect" parent="SafeArea/Layout/Main/ReelPanel/ReelColumns/Track"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 150.0
+offset_bottom = 80.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CatchBar" type="ProgressBar" parent="SafeArea/Layout/Main/ReelPanel/ReelColumns"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_catch_fill")
+max_value = 1.0
+step = 0.0
+value = 0.3
+fill_mode = 3
+show_percentage = false
+
+[node name="PowerBox" type="VBoxContainer" parent="SafeArea/Layout"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="PowerTitle" type="Label" parent="SafeArea/Layout/PowerBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.08, 0.13, 1)
+theme_override_constants/outline_size = 12
+text = "Potenza del lancio"
+horizontal_alignment = 1
+
+[node name="PowerBar" type="ProgressBar" parent="SafeArea/Layout/PowerBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(800, 48)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_power_fill")
+max_value = 1.0
+step = 0.0
+show_percentage = false
+
+[node name="ResultPanel" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ResultBox" type="PanelContainer" parent="ResultPanel"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="ResultColumn" type="VBoxContainer" parent="ResultPanel/ResultBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="ResultTitle" type="Label" parent="ResultPanel/ResultBox/ResultColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 72
+text = "Preso!"
+horizontal_alignment = 1
+
+[node name="ResultFish" type="TextureRect" parent="ResultPanel/ResultBox/ResultColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(560, 300)
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ResultText" type="Label" parent="ResultPanel/ResultBox/ResultColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.97, 0.95, 1)
+theme_override_font_sizes/font_size = 52
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="AgainButton" type="Button" parent="ResultPanel/ResultBox/ResultColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+focus_mode = 0
+text = "Lancia ancora"

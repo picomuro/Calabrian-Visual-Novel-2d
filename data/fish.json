@@ -1,0 +1,77 @@
+{
+	"_descrizione": "Pesci del minigioco di pesca. Campi: name, difficulty (da 1 facile a 5 difficilissimo: zona più piccola, pesce più veloce, meno tempo per ferrare), weight (quanto è comune, intero >= 1), min_cast (lancio minimo da 0 a 1 per trovarlo: i pesci rari stanno al largo), image facoltativo (di base assets/minigames/fishing/fish/<id>.png), effects facoltativo (effetti della cattura, formato di GameState). I valori sono una prima taratura.",
+	"fish": {
+		"sardina": {
+			"name": "Sardina",
+			"difficulty": 1,
+			"weight": 10,
+			"min_cast": 0.0
+		},
+		"acciuga": {
+			"name": "Acciuga",
+			"difficulty": 1,
+			"weight": 10,
+			"min_cast": 0.0
+		},
+		"orata": {
+			"name": "Orata",
+			"difficulty": 2,
+			"weight": 6,
+			"min_cast": 0.2
+		},
+		"seppia": {
+			"name": "Seppia",
+			"difficulty": 2,
+			"weight": 5,
+			"min_cast": 0.3
+		},
+		"spigola": {
+			"name": "Spigola",
+			"difficulty": 2.5,
+			"weight": 6,
+			"min_cast": 0.2
+		},
+		"sarago_maggiore": {
+			"name": "Sarago maggiore",
+			"difficulty": 2.5,
+			"weight": 5,
+			"min_cast": 0.3
+		},
+		"polpo": {
+			"name": "Polpo",
+			"difficulty": 3,
+			"weight": 4,
+			"min_cast": 0.4
+		},
+		"ricciola": {
+			"name": "Ricciola",
+			"difficulty": 3.5,
+			"weight": 3,
+			"min_cast": 0.5
+		},
+		"lampuga": {
+			"name": "Lampuga",
+			"difficulty": 3.5,
+			"weight": 3,
+			"min_cast": 0.55
+		},
+		"cernia": {
+			"name": "Cernia",
+			"difficulty": 4,
+			"weight": 2,
+			"min_cast": 0.6
+		},
+		"pesce_spada": {
+			"name": "Pesce spada",
+			"difficulty": 4.5,
+			"weight": 1,
+			"min_cast": 0.75
+		},
+		"tonno_rosso": {
+			"name": "Tonno rosso",
+			"difficulty": 5,
+			"weight": 1,
+			"min_cast": 0.85
+		}
+	}
+}

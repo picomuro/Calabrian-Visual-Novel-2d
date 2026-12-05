@@ -226,6 +226,12 @@ func _test_registry() -> void:
 	_check(issues.is_empty(), "registro: personaggi e location validi %s" % [issues])
 	_check(GameRegistry.get_characters().size() == 10 and GameRegistry.has_character("padre") and GameRegistry.has_character("peppe") and not GameRegistry.get_characters().has("_descrizione"), "registro: 10 personaggi, note '_' ignorate")
 	_check(GameRegistry.get_location_name("giardino_botanico") == "Giardino Botanico" and GameRegistry.get_location_name("sconosciuta") == "Sconosciuta", "registro: nomi delle location")
+	_check(GameRegistry.get_location_minigame("spiaggia_pesca") == GameRegistry.MINIGAME_FISHING and GameRegistry.get_location_minigame("spiaggia") == ""
+			and GameRegistry.get_location_name("spiaggia_pesca") == "Spiaggia (pesca)", "registro: la spiaggia della pesca apre il minigioco, non un dialogo")
+	_check(GameRegistry.validate_location("x", {"name": "X", "minigame": "pesca"}).is_empty(), "registro: una location con minigioco non ha bisogno del dialogo")
+	_check(GameRegistry.validate_location("x", {"name": "X", "minigame": "bocce"}).size() == 1, "registro: minigioco sconosciuto segnalato")
+	_check(GameRegistry.validate_location("x", {"name": "X"}).size() == 1, "registro: location senza dialogo né minigioco segnalata")
+	_check(GameRegistry.validate_location("x", {"name": "X", "minigame": "pesca", "colore": "blu"}).size() == 1, "registro: chiave sconosciuta in una location segnalata")
 	for file_name: String in DirAccess.get_files_at("res://data/dialogues"):
 		if file_name.get_extension() == "json":
 			_check(GameRegistry.has_location(file_name.get_basename()), "registro: il dialogo %s ha la sua location" % file_name)
@@ -486,13 +492,15 @@ func _test_map_scene(game_state: Node) -> void:
 	var zones: Dictionary = {}
 	for zone: MapZone in scene.call(&"get_zones"):
 		zones[zone.location_id] = zone
-		_check(FileAccess.file_exists("res://data/dialogues/%s.json" % zone.location_id), "mappa: dialogo per la zona '%s'" % zone.location_id)
+		_check(FileAccess.file_exists("res://data/dialogues/%s.json" % zone.location_id) or not GameRegistry.get_location_minigame(zone.location_id).is_empty(),
+				"mappa: dialogo (o minigioco) per la zona '%s'" % zone.location_id)
 		_check(GameRegistry.has_location(zone.location_id) and (zone.get_node(^"%NameLabel") as Label).text == GameRegistry.get_location_name(zone.location_id), "mappa: zona '%s' registrata, nome dal registro" % zone.location_id)
 		var zone_issues: PackedStringArray = game_state.validate_requirements(zone.requires)
 		_check(zone_issues.is_empty(), "mappa: requisiti validi per la zona '%s' %s" % [zone.location_id, zone_issues])
 		# Nel test la MapScene non deve cambiare scena davvero: scollego il suo gestore.
 		zone.zone_selected.disconnect(Callable(scene, &"_on_zone_selected"))
-	_check(zones.size() == 6 and zones.has("viaggio_soverato") and zones.has("spiaggia") and zones.has("giardinetti") and zones.has("giardino_botanico") and zones.has("loft") and zones.has("saletta"), "mappa: 6 zone")
+	_check(zones.size() == 7 and zones.has("viaggio_soverato") and zones.has("spiaggia") and zones.has("giardinetti") and zones.has("giardino_botanico") and zones.has("loft") and zones.has("saletta") and zones.has("spiaggia_pesca"), "mappa: 7 zone")
+	_check(zones.has("spiaggia_pesca") and (zones["spiaggia_pesca"].get_node(^"%NameLabel") as Label).text == "Spiaggia (pesca)", "mappa: zona \"Spiaggia (pesca)\"")
 	if not zones.has("loft"):
 		scene.queue_free()
 		return
@@ -705,8 +713,23 @@ func _test_hud_and_inventory(game_state: Node) -> void:
 	var names: PackedStringArray = bag.call(&"get_shown_names")
 	_check(names == PackedStringArray(["Chiave antica", "Medaglione dello spirito", "Moneta", "oggetto_senza_file"]), "zaino: oggetti in ordine alfabetico %s" % [names])
 	_check(not (bag.get_node(^"%EmptyLabel") as Label).visible and _find_label_text(bag, "×3"), "zaino: quantità mostrata")
+	_check(bag.call(&"get_shown_sections") == PackedStringArray(["Oggetti"]), "zaino: senza pesci c'è solo la sezione Oggetti")
 	(bag.get_node(^"%CloseButton") as Button).pressed.emit()
 	_check(not sm.has_open_overlay() and not get_tree().paused, "zaino: Chiudi lo chiude")
+
+	# Sezione "Pesci": dopo gli oggetti, in ordine alfabetico, con l'immagine del pesce come icona.
+	game_state.add_item("sardina", 2)
+	game_state.add_item("orata")
+	bag = map.call(&"open_inventory")
+	await get_tree().process_frame
+	names = bag.call(&"get_shown_names")
+	_check(bag.call(&"get_shown_sections") == PackedStringArray(["Oggetti", "Pesci"]), "zaino: sezioni Oggetti e Pesci")
+	_check(names == PackedStringArray(["Chiave antica", "Medaglione dello spirito", "Moneta", "oggetto_senza_file", "Orata", "Sardina"]),
+			"zaino: i pesci stanno nella loro sezione %s" % [names])
+	_check(_find_label_text(bag, "×2"), "zaino: quantità dei pesci")
+	(bag.get_node(^"%CloseButton") as Button).pressed.emit()
+	game_state.remove_item("sardina", 2)
+	game_state.remove_item("orata")
 	(hud.get_node(^"%MenuButton") as Button).pressed.emit()
 	_check(sm.get_overlay(map.GAME_MENU_PATH) != null, "hud: il pulsante Menu apre il menu")
 	sm.call(&"_handle_back")
@@ -814,6 +837,43 @@ func _test_navigation(game_state: Node) -> void:
 	murra.emit_signal(&"murra_finished", true, 3, 1, false)
 	_check(await _wait_for_scene(sm, sm.MAP_SCENE_PATH), "Murra: a fine sfida si torna alla mappa")
 	DirAccess.remove_absolute(to_murra)
+
+	# 8c. Pesca dalla zona "Spiaggia (pesca)": ogni pesce preso entra subito nello zaino;
+	# indietro (con conferma) e "Basta così" riportano alla mappa.
+	var fishing_zone: MapZone = null
+	for zone: MapZone in get_tree().current_scene.call(&"get_zones"):
+		if zone.location_id == "spiaggia_pesca":
+			fishing_zone = zone
+	_check(fishing_zone != null, "mappa: c'è la zona della pesca")
+	if fishing_zone != null:
+		fishing_zone.zone_selected.emit(fishing_zone.location_id)
+	_check(await _wait_for_scene(sm, sm.FISHING_SCENE_PATH) and game_state.current_location_id == "spiaggia_pesca",
+			"mappa: la zona \"Spiaggia (pesca)\" apre la pesca")
+	var fishing: Node = get_tree().current_scene
+	_check((fishing.call(&"get_game") as FishingGame).get_pool().size() == FishData.load_all().size(), "pesca dalla mappa: tutti i pesci")
+	var orate_before: int = game_state.get_item_quantity("orata")
+	var cernie_before: int = game_state.get_item_quantity("cernia")
+	fishing.emit_signal(&"cast_finished", {"caught": true, "reason": "caught", "fish_id": "orata",
+			"fish_name": "Orata", "cast_distance": 0.5, "reel_time": 3.0})
+	fishing.emit_signal(&"cast_finished", {"caught": false, "reason": "escaped", "fish_id": "cernia",
+			"fish_name": "Cernia", "cast_distance": 0.9, "reel_time": 5.0})
+	_check(game_state.get_item_quantity("orata") == orate_before + 1 and game_state.get_item_quantity("cernia") == cernie_before,
+			"pesca: il pesce preso entra nello zaino, quello scappato no")
+	sm.call(&"_handle_back")
+	var leave_fishing: Node = sm.get_overlay(sm.CONFIRM_OVERLAY_PATH)
+	_check(leave_fishing != null and get_tree().paused, "pesca: indietro chiede conferma e mette in pausa")
+	if leave_fishing != null:
+		leave_fishing.emit_signal(&"confirmed")
+	_check(await _wait_for_scene(sm, sm.MAP_SCENE_PATH) and game_state.get_item_quantity("orata") == orate_before + 1
+			and game_state.current_location_id == "", "pesca: uscendo con indietro i pesci presi restano nello zaino")
+	sm.go_to_fishing(["sardina"] as Array[String])
+	_check(await _wait_for_scene(sm, sm.FISHING_SCENE_PATH), "go_to_fishing apre la pesca")
+	fishing = get_tree().current_scene
+	var pool: Array[FishData] = (fishing.call(&"get_game") as FishingGame).get_pool()
+	_check(pool.size() == 1 and pool[0].id == "sardina", "go_to_fishing: solo i pesci richiesti")
+	(fishing.get_node(^"%StopButton") as Button).pressed.emit()
+	_check(await _wait_for_scene(sm, sm.MAP_SCENE_PATH), "pesca: \"Basta così\" riporta alla mappa")
+	game_state.remove_item("orata")
 
 	# 9. Ritorno sulla mappa = salvataggio automatico (slot "auto").
 	var save_manager: Node = get_tree().root.get_node(^"/root/SaveManager")

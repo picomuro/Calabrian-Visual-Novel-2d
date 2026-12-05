@@ -8,7 +8,8 @@ extends Control
 ##
 ## Le zone sono figlie di %MapFrame: per aggiungerne una basta istanziare
 ## MapZone.tscn lì dentro e impostare location_id; la location va anche aggiunta a
-## data/locations.json e serve il suo data/dialogues/<id>.json (vedi README).
+## data/locations.json e serve il suo data/dialogues/<id>.json (vedi README), a
+## meno che la location apra un minigioco (es. "spiaggia_pesca" apre la pesca).
 ##
 ## Solo nelle build di debug (editor e avvio sul telefono dall'editor) in basso a
 ## sinistra c'è una barra di prova con un pulsante per ogni avversario della Murra.

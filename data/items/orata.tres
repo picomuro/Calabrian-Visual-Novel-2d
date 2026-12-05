@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/ItemData.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://assets/minigames/fishing/fish/orata.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "orata"
+display_name = "Orata"
+description = "Si riconosce dalla fascia dorata tra gli occhi."
+icon = ExtResource("2_icon")
+category = "pesci"

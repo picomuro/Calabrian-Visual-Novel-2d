@@ -16,8 +16,9 @@ Il giocatore si muove su una **mappa** a zone. Ogni zona apre un **dialogo** scr
 7. [Come aggiungere una zona (location)](#come-aggiungere-una-zona-location)
 8. [Salvataggi](#salvataggi)
 9. [Minigioco della Murra](#minigioco-della-murra)
-10. [Export per Android](#export-per-android)
-11. [Export per iOS](#export-per-ios)
+10. [Minigioco della pesca](#minigioco-della-pesca)
+11. [Export per Android](#export-per-android)
+12. [Export per iOS](#export-per-ios)
 
 ---
 
@@ -38,9 +39,10 @@ autoload/              servizi sempre attivi
   SceneManager.gd      cambi di scena con dissolvenza, finestre sopra il gioco, tasto indietro
 data/
   characters.json      tutti i personaggi (nome, colore, ritratti)
-  locations.json       tutte le location (nome)
+  locations.json       tutte le location (nome, eventuale minigioco)
   dialogues/<id>.json  un dialogo per location
-  items/<id>.tres      un file per oggetto
+  items/<id>.tres      un file per oggetto (anche i pesci)
+  fish.json            pesci del minigioco della pesca
   GameRegistry.gd      legge characters.json e locations.json
   ItemData.gd          definizione di un oggetto
 scenes/
@@ -48,8 +50,9 @@ scenes/
   dialogue/            scena del dialogo, motore dei dialoghi (DialogueRunner), ritratti
   ui/                  HUD della mappa, zaino, menu di gioco, finestra di conferma, margini per notch e bordi
   minigames/murra/     minigioco della Murra (regole, sfida, avversario IA, scena)
-assets/                sfondi, personaggi, tema grafico, mani della Murra
-tests/                 smoke test e test della Murra
+  minigames/fishing/   minigioco della pesca (logica, pesci, scena)
+assets/                sfondi, personaggi, tema grafico, mani della Murra, pesci
+tests/                 smoke test, test della Murra e test della pesca
 ```
 
 ## Test
@@ -71,6 +74,14 @@ Il minigioco della Murra ha un test a parte (regole, mani saltate, profili degli
 ```
 
 Deve finire con `MURRA TEST: OK (0 fallimenti)`. Sono normali una riga `ERROR` ("mossa dell'avversario non valida") e due `WARNING` ("punti per vincere non validi" e "avversario 'inesistente' non trovato"), che vengono da test voluti.
+
+Anche la pesca ha il suo test (dati dei pesci, oggetti dello zaino, fasi del lancio, recupero, scelta del pesce, scena):
+
+```powershell
+& "C:\percorso\Godot_v4.7.2-stable_win64_console.exe" --headless --path . res://tests/fishing_test.tscn
+```
+
+Deve finire con `FISHING TEST: OK (0 fallimenti)`. Sono normali due `WARNING` ("pesce 'inesistente' non trovato" e "nessun pesce disponibile"). Le righe `[info]` dicono quanti pesci prende, per ogni difficoltà, un giocatore simulato molto attento: guardale quando cambi la taratura.
 
 ---
 
@@ -190,7 +201,8 @@ I personaggi si prendono da `data/characters.json` usando il loro id: `tu`, `pad
    - `id`: uguale al nome del file, es. `ciambella`;
    - `display_name`: il nome mostrato, es. `Ciambella della nonna`;
    - `description`: la descrizione per l'inventario;
-   - `icon`: l'immagine dell'oggetto; per ora va bene un segnaposto.
+   - `icon`: l'immagine dell'oggetto; per ora va bene un segnaposto;
+   - `category`: la sezione dello zaino, `oggetti` (predefinita) o `pesci`. Le sezioni sono in `ItemData.SECTIONS`: per aggiungerne una basta una riga lì e il nuovo valore in `@export_enum`.
 3. Da quel momento l'oggetto si può usare in effetti e requisiti: `"items": {"ciambella": 1}`. Il validatore segnala gli id che non hanno il loro file. Quando il giocatore lo ottiene, compare nello **zaino** con icona, nome e descrizione.
 
 ## Come aggiungere una zona (location)
@@ -213,6 +225,14 @@ Una location richiede tre cose, tutte con lo **stesso id** (es. `porto`):
    - **Display Name**: lascialo vuoto per usare il nome di `locations.json`.
 
 Lo smoke test controlla che ogni zona sia nel registro e che ogni location abbia il suo dialogo.
+
+**Zona che apre un minigioco.** Invece del dialogo, una location può aprire direttamente un minigioco: basta il campo `minigame` in `locations.json` (per ora c'è solo `"pesca"`), senza nessun file in `data/dialogues/`. È il caso di **Spiaggia (pesca)**:
+
+```json
+"spiaggia_pesca": {"name": "Spiaggia (pesca)", "minigame": "pesca"}
+```
+
+Funziona sia toccando la zona sulla mappa sia con l'uscita `"next": "@location:spiaggia_pesca"` da un dialogo.
 
 ## Salvataggi
 
@@ -244,6 +264,32 @@ Sfida a due, frenetica, tra giocatore e avversario IA con le regole della Murra:
 - **Nuova strategia per l'avversario:** crea una classe che estende `MurraOpponent` e ridefinisce `choose_move(state) -> {"fingers": int, "guess": int}`. `state` contiene punteggi, mani saltate e storico delle mani già giocate (mai la mossa del giocatore per la mano in corso). Aggiungi il suo nome in `STRATEGIES` e in `create_opponent()` di `MurraOpponentProfile.gd`, così si può usare nel JSON. Una mossa non valida viene rifiutata e segnalata con un errore.
 
 ---
+
+## Minigioco della pesca
+
+Si gioca con un dito solo, toccando un punto qualsiasi dello schermo (su PC anche clic o barra spaziatrice):
+
+1. **Lancio:** tieni premuto, la potenza sale e scende; rilasciando lanci. Più lontano lanci, più pesci rari trovi.
+2. **Attesa:** quando compare **"!"** il pesce ha abboccato: tocca subito. Se tocchi prima, scappa.
+3. **Recupero:** tenendo premuto la zona della barra a destra sale, lasciando scende. Tieni la sagoma del pesce dentro la zona finché la barra verde della cattura si riempie.
+
+Ogni pesce preso entra **subito nello zaino**, nella sezione **Pesci**, e si salva al ritorno sulla mappa come gli altri oggetti. Si esce con **Basta così** o con il tasto indietro (con conferma); i pesci presi restano comunque.
+
+**Pesci** (`data/fish.json`). Ogni pesce ha:
+- `name`: il nome mostrato;
+- `difficulty`: da 1 (facile) a 5: zona più piccola, pesce più veloce, meno tempo per ferrare;
+- `weight`: quanto è comune (intero da 1 in su: più alto, più spesso abbocca);
+- `min_cast`: lancio minimo, da 0 a 1, per trovarlo (i pesci rari stanno al largo);
+- `image` (facoltativo): di base `assets/minigames/fishing/fish/<id>.png`;
+- `effects` (facoltativo): effetti in più della cattura, nel formato dei dialoghi.
+
+Ogni pesce deve avere anche il suo oggetto `data/items/<id>.tres`, con `category` = `pesci`, lo stesso nome e la sua immagine come icona: il test della pesca controlla che le due cose coincidano.
+
+- **Provarla:** apri `scenes/minigames/fishing/FishingMinigame.tscn` e premi **F6**. Avviata da sola, "Basta così" fa ricominciare e i pesci non vanno nello zaino.
+- **Nel gioco:** zona **Spiaggia (pesca)** della mappa (location `spiaggia_pesca` con `"minigame": "pesca"`): abboccano tutti i pesci, con la foto della spiaggia come sfondo. Da un dialogo ci si arriva con `"next": "@location:spiaggia_pesca"`.
+- **Aprirla dal codice:** `SceneManager.go_to_fishing(["sardina", "orata"], sfondo)`. Senza elenco abboccano tutti i pesci, senza sfondo si usa `assets/backgrounds/spiaggia_pesca.webp`.
+- **Taratura:** le costanti in testa a `FishingGame.gd` (tempi, dimensioni della zona, velocità del pesce, velocità della cattura), con un valore per la difficoltà 1 e uno per la 5.
+- **File:** `FishingGame.gd` (logica senza nodi), `FishData.gd` (legge e controlla `fish.json`), `FishingMinigame.tscn/.gd` (interfaccia). La scena non tocca `GameState`: emette `cast_finished(result)` dopo ogni lancio e `fishing_finished(caught_ids)` con "Basta così", e `SceneManager` mette i pesci nello zaino e torna alla mappa.
 
 ## Export per Android
 

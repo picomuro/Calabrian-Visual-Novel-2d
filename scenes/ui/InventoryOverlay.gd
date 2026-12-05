@@ -1,6 +1,7 @@
 extends Control
 ## InventoryOverlay — zaino: elenco degli oggetti posseduti con icona, nome,
-## descrizione e quantità.
+## descrizione e quantità, diviso in sezioni ("Oggetti", "Pesci"…) secondo la
+## categoria di ogni ItemData (vedi ItemData.SECTIONS). Le sezioni vuote non compaiono.
 ##
 ## Va aperto in pausa (SceneManager.open_overlay(..., true)). Nomi, descrizioni e
 ## icone vengono dagli ItemData in data/items/; un oggetto senza file .tres viene
@@ -11,7 +12,9 @@ extends Control
 signal close_requested
 
 
-const ICON_SIZE: Vector2 = Vector2(112, 112)
+## Più largo che alto: i pesci sono allungati, gli oggetti quadrati restano al centro.
+const ICON_SIZE: Vector2 = Vector2(180, 112)
+const SECTION_COLOR: Color = Color(0.85, 0.7, 0.4)
 const NAME_COLOR: Color = Color(0.95, 0.82, 0.5)
 const DESCRIPTION_COLOR: Color = Color(0.85, 0.82, 0.75)
 
@@ -34,7 +37,8 @@ func _gui_input(event: InputEvent) -> void:
 		close_requested.emit()
 
 
-## Ricostruisce l'elenco dall'inventario di GameState, in ordine alfabetico di nome.
+## Ricostruisce l'elenco dall'inventario di GameState: una sezione per categoria,
+## e dentro ogni sezione gli oggetti in ordine alfabetico di nome.
 func refresh() -> void:
 	for child: Node in _items_box.get_children():
 		_items_box.remove_child(child)
@@ -48,10 +52,19 @@ func refresh() -> void:
 			"description": item.description if item != null else "",
 			"icon": item.icon if item != null else null,
 			"quantity": inventory[item_id],
+			"category": ItemData.get_category(item_id),
 		})
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["name"]).naturalnocasecmp_to(str(b["name"])) < 0)
-	for entry: Dictionary in entries:
-		_items_box.add_child(_build_row(entry))
+	for category: String in ItemData.SECTIONS:
+		var section: Array[Dictionary] = []
+		for entry: Dictionary in entries:
+			if entry["category"] == category:
+				section.append(entry)
+		if section.is_empty():
+			continue
+		_items_box.add_child(_build_section_title(ItemData.SECTIONS[category]))
+		for entry: Dictionary in section:
+			_items_box.add_child(_build_row(entry))
 	_empty_label.visible = entries.is_empty()
 	_scroll.visible = not entries.is_empty()
 
@@ -60,8 +73,28 @@ func refresh() -> void:
 func get_shown_names() -> PackedStringArray:
 	var names: PackedStringArray = []
 	for row: Node in _items_box.get_children():
-		names.append((row.get_node(^"Text/Name") as Label).text)
+		if row.has_node(^"Text/Name"):
+			names.append((row.get_node(^"Text/Name") as Label).text)
 	return names
+
+
+## Titoli delle sezioni mostrate, nell'ordine (usato dai test).
+func get_shown_sections() -> PackedStringArray:
+	var titles: PackedStringArray = []
+	for row: Node in _items_box.get_children():
+		if row.is_in_group(&"inventory_section"):
+			titles.append((row as Label).text)
+	return titles
+
+
+func _build_section_title(title: String) -> Label:
+	var label: Label = Label.new()
+	label.text = title
+	label.add_to_group(&"inventory_section")
+	label.add_theme_color_override(&"font_color", SECTION_COLOR)
+	label.add_theme_font_size_override(&"font_size", 44)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
 
 
 func _build_row(entry: Dictionary) -> HBoxContainer:

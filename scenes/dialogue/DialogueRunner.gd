@@ -508,7 +508,7 @@ func _check_target(issues: PackedStringArray, from_id: String, target: String) -
 			issues.append("'%s' senza id di location (nodo '%s')" % [target, from_id])
 		elif not GameRegistry.has_location(location_id):
 			issues.append("il nodo '%s' porta alla location '%s', che non è in %s" % [from_id, location_id, GameRegistry.LOCATIONS_PATH])
-		elif not FileAccess.file_exists(dialogue_path):
+		elif GameRegistry.get_location_minigame(location_id).is_empty() and not FileAccess.file_exists(dialogue_path):
 			issues.append("il nodo '%s' porta alla location '%s', che non ha un dialogo (%s)" % [from_id, location_id, dialogue_path])
 		return
 	if target.begins_with(EXIT_MURRA_PREFIX):

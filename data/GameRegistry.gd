@@ -4,17 +4,22 @@ extends RefCounted
 ##
 ## I dati stanno in due file JSON, letti una volta sola e poi tenuti in memoria:
 ## - res://data/characters.json: {"characters": {id: {name, color, default_expression, expressions}}}
-## - res://data/locations.json:  {"locations": {id: {name}}}
+## - res://data/locations.json:  {"locations": {id: {name, minigame?}}}
 ## Le chiavi che iniziano con "_" (es. "_descrizione") sono note e vengono ignorate.
 ##
 ## I dialoghi usano i personaggi per id ("speaker": "padre", "left": "madre") senza
 ## ridefinirli; un dialogo può comunque aggiungere o sostituire personaggi nel suo
-## campo "characters". Ogni location deve avere il suo data/dialogues/<id>.json.
+## campo "characters". Ogni location deve avere il suo data/dialogues/<id>.json,
+## tranne quelle con "minigame", che entrandoci aprono subito il minigioco.
 
 
 const CHARACTERS_PATH: String = "res://data/characters.json"
 const LOCATIONS_PATH: String = "res://data/locations.json"
 const DIALOGUES_DIR: String = "res://data/dialogues/"
+## Minigiochi che una location può aprire al posto di un dialogo (campo "minigame").
+const MINIGAME_FISHING: String = "pesca"
+const MINIGAMES: Array[String] = [MINIGAME_FISHING]
+const KNOWN_LOCATION_KEYS: Array[String] = ["name", "minigame"]
 
 static var _characters: Dictionary = {}
 static var _locations: Dictionary = {}
@@ -48,6 +53,12 @@ static func get_location_name(location_id: String) -> String:
 	return location_name if not location_name.is_empty() else location_id.capitalize()
 
 
+## Minigioco aperto entrando nella location ("" = la location ha un dialogo).
+static func get_location_minigame(location_id: String) -> String:
+	var location: Variant = get_locations().get(location_id, {})
+	return str(location.get("minigame", "")) if location is Dictionary else ""
+
+
 ## Percorso del dialogo di una location (convenzione: un file per location).
 static func get_dialogue_path(location_id: String) -> String:
 	return DIALOGUES_DIR.path_join(location_id + ".json")
@@ -71,11 +82,28 @@ static func validate() -> PackedStringArray:
 	if _locations.is_empty():
 		issues.append("nessuna location in %s" % LOCATIONS_PATH)
 	for location_id: Variant in _locations:
-		var location: Variant = _locations[location_id]
-		if not location is Dictionary or str(location.get("name", "")).is_empty():
-			issues.append("la location '%s' non ha un nome" % location_id)
-		if not FileAccess.file_exists(get_dialogue_path(str(location_id))):
-			issues.append("la location '%s' non ha un dialogo (%s)" % [location_id, get_dialogue_path(str(location_id))])
+		issues.append_array(validate_location(str(location_id), _locations[location_id]))
+	return issues
+
+
+## Controlla la definizione di una location: nome, chiavi conosciute, e un dialogo
+## oppure un minigioco conosciuto.
+static func validate_location(location_id: String, location: Variant) -> PackedStringArray:
+	var issues: PackedStringArray = []
+	if not location is Dictionary:
+		issues.append("la definizione della location '%s' non è un oggetto" % location_id)
+		return issues
+	if str(location.get("name", "")).is_empty():
+		issues.append("la location '%s' non ha un nome" % location_id)
+	for key: Variant in location:
+		if not str(key).begins_with("_") and not KNOWN_LOCATION_KEYS.has(str(key)):
+			issues.append("chiave sconosciuta '%s' nella location '%s'" % [key, location_id])
+	if location.has("minigame"):
+		if not MINIGAMES.has(str(location["minigame"])):
+			issues.append("minigioco '%s' sconosciuto nella location '%s' (ammessi: %s)" % [
+				location["minigame"], location_id, ", ".join(MINIGAMES)])
+	elif not FileAccess.file_exists(get_dialogue_path(location_id)):
+		issues.append("la location '%s' non ha un dialogo (%s)" % [location_id, get_dialogue_path(location_id)])
 	return issues
 
 

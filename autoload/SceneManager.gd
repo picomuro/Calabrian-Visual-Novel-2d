@@ -5,6 +5,8 @@ extends Node
 ##   sostituzione della scena corrente, dissolvenza di ritorno.
 ## - go_to_location(id): apre la DialogueScene con res://data/dialogues/<id>.json.
 ## - go_to_murra(id, sfondo): apre il minigioco della Murra; a fine sfida si torna alla mappa.
+## - go_to_fishing(pesci, sfondo): apre la pesca; ogni pesce preso entra subito nello
+##   zaino, e con "Basta così" si torna alla mappa (dove scatta il salvataggio automatico).
 ## - open_overlay(path): istanzia una scena (inventario, HUD, conferme...) sopra il gioco.
 ## - ask_confirmation(...): finestra modale "Sei sicuro?" che mette in pausa il gioco.
 ##
@@ -33,6 +35,7 @@ const MAP_SCENE_PATH: String = "res://scenes/map/MapScene.tscn"
 const DIALOGUE_SCENE_PATH: String = "res://scenes/dialogue/DialogueScene.tscn"
 const CONFIRM_OVERLAY_PATH: String = "res://scenes/ui/ConfirmOverlay.tscn"
 const MURRA_SCENE_PATH: String = "res://scenes/minigames/murra/MurraMinigame.tscn"
+const FISHING_SCENE_PATH: String = "res://scenes/minigames/fishing/FishingMinigame.tscn"
 
 const FADE_DURATION: float = 0.35
 const FADE_COLOR: Color = Color.BLACK
@@ -47,6 +50,8 @@ const LEAVE_DIALOGUE_MESSAGE: String = "Tornare alla mappa?\nIl dialogo in corso
 const LEAVE_DIALOGUE_CONFIRM: String = "Torna alla mappa"
 const LEAVE_MURRA_MESSAGE: String = "Tornare alla mappa?
 La sfida in corso verrà interrotta."
+const LEAVE_FISHING_MESSAGE: String = "Tornare alla mappa?
+I pesci presi restano nello zaino."
 const CANCEL_TEXT: String = "Annulla"
 
 
@@ -129,11 +134,16 @@ func change_scene(scene_path: String, params: Dictionary = {}) -> void:
 	_run_pending_navigation()
 
 
-## Entra in una location aprendo la DialogueScene con il file JSON associato.
+## Entra in una location aprendo la DialogueScene con il file JSON associato,
+## oppure il minigioco indicato in locations.json (campo "minigame").
 ## Se la location non ha un dialogo, torna alla mappa (mai bloccare il giocatore).
 func go_to_location(location_id: String) -> void:
 	if is_transitioning:
 		_defer_navigation(go_to_location.bind(location_id))
+		return
+	if GameRegistry.get_location_minigame(location_id) == GameRegistry.MINIGAME_FISHING:
+		GameState.set_current_location(location_id)
+		go_to_fishing()
 		return
 	var dialogue_path: String = get_dialogue_path(location_id)
 	if not FileAccess.file_exists(dialogue_path):
@@ -155,6 +165,21 @@ func go_to_murra(opponent_id: String, background: Variant = null) -> void:
 	if background != null:
 		params["background"] = background
 	change_scene(MURRA_SCENE_PATH, params)
+
+
+## Apre il minigioco della pesca. [param fish_ids]: pesci che possono abboccare
+## (vuoto = tutti quelli di data/fish.json). [param background]: sfondo nel formato
+## dei dialoghi (null = la foto della spiaggia predefinita della scena).
+func go_to_fishing(fish_ids: Array[String] = [], background: Variant = null) -> void:
+	if is_transitioning:
+		_defer_navigation(go_to_fishing.bind(fish_ids, background))
+		return
+	var params: Dictionary = {}
+	if not fish_ids.is_empty():
+		params["fish_ids"] = fish_ids.duplicate()
+	if background != null:
+		params["background"] = background
+	change_scene(FISHING_SCENE_PATH, params)
 
 
 ## Torna alla mappa.
@@ -202,10 +227,37 @@ func _fail_navigation(target: String, reason: String) -> void:
 func _on_scene_changed(new_scene: Node) -> void:
 	if new_scene.has_signal(&"murra_finished"):
 		new_scene.connect(&"murra_finished", _on_murra_finished)
+	if new_scene.has_signal(&"cast_finished"):
+		new_scene.connect(&"cast_finished", _on_fishing_cast_finished)
+	if new_scene.has_signal(&"fishing_finished"):
+		new_scene.connect(&"fishing_finished", _on_fishing_finished)
 
 
 func _on_murra_finished(_player_won: bool, _player_points: int, _opponent_points: int, _forfeited: bool) -> void:
 	go_to_map()
+
+
+## Un pesce preso entra subito nello zaino (con i suoi effetti, se ne ha): così
+## resta anche se il giocatore esce con il tasto indietro invece che con "Basta così".
+func _on_fishing_cast_finished(result: Dictionary) -> void:
+	if not GameState.is_true(result.get("caught", false)):
+		return
+	var fish_id: String = str(result.get("fish_id", ""))
+	if fish_id.is_empty():
+		return
+	GameState.add_item(fish_id)
+	var fish: FishData = FishData.load_by_id(fish_id)
+	if not fish.effects.is_empty():
+		GameState.apply_effects(fish.effects)
+
+
+func _on_fishing_finished(_caught_ids: Array[String]) -> void:
+	go_to_map()
+
+
+func _is_fishing_open() -> bool:
+	var current: Node = get_tree().current_scene
+	return current != null and current.scene_file_path == FISHING_SCENE_PATH
 
 
 func _is_murra_open() -> bool:
@@ -340,7 +392,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Indietro: chiude l'overlay in cima; altrimenti chiede conferma per uscire dal
-## gioco (sulla mappa) o per tornare alla mappa (in un dialogo).
+## gioco (sulla mappa) o per tornare alla mappa (in un dialogo o in un minigioco).
 func _handle_back() -> void:
 	if is_transitioning:
 		return
@@ -350,6 +402,8 @@ func _handle_back() -> void:
 		ask_confirmation(EXIT_GAME_MESSAGE, EXIT_GAME_CONFIRM, CANCEL_TEXT, get_tree().quit)
 	elif _is_murra_open():
 		ask_confirmation(LEAVE_MURRA_MESSAGE, LEAVE_DIALOGUE_CONFIRM, CANCEL_TEXT, go_to_map)
+	elif _is_fishing_open():
+		ask_confirmation(LEAVE_FISHING_MESSAGE, LEAVE_DIALOGUE_CONFIRM, CANCEL_TEXT, go_to_map)
 	else:
 		ask_confirmation(LEAVE_DIALOGUE_MESSAGE, LEAVE_DIALOGUE_CONFIRM, CANCEL_TEXT, go_to_map)
 
