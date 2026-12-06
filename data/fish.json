@@ -1,77 +1,89 @@
 {
-	"_descrizione": "Pesci del minigioco di pesca. Campi: name, difficulty (da 1 facile a 5 difficilissimo: zona più piccola, pesce più veloce, meno tempo per ferrare), weight (quanto è comune, intero >= 1), min_cast (lancio minimo da 0 a 1 per trovarlo: i pesci rari stanno al largo), image facoltativo (di base assets/minigames/fishing/fish/<id>.png), effects facoltativo (effetti della cattura, formato di GameState). I valori sono una prima taratura.",
+	"_descrizione": "Pesci del minigioco di pesca. Campi: name, difficulty (da 1 facile a 5 difficilissimo: zona più piccola, pesce più veloce, meno tempo per ferrare), weight (quanto è comune, intero >= 1), min_cast (lancio minimo da 0 a 1 per trovarlo: i pesci rari stanno al largo), image facoltativo (di base assets/minigames/fishing/fish/<id>.png), effects facoltativo (effetti della cattura, formato di GameState), price (monete che Osvaldo paga al mercato del pesce, intero >= 0). I valori sono una prima taratura.",
 	"fish": {
 		"sardina": {
 			"name": "Sardina",
 			"difficulty": 1,
 			"weight": 10,
-			"min_cast": 0.0
+			"min_cast": 0.0,
+			"price": 2
 		},
 		"acciuga": {
 			"name": "Acciuga",
 			"difficulty": 1,
 			"weight": 10,
-			"min_cast": 0.0
+			"min_cast": 0.0,
+			"price": 2
 		},
 		"orata": {
 			"name": "Orata",
 			"difficulty": 2,
 			"weight": 6,
-			"min_cast": 0.2
+			"min_cast": 0.2,
+			"price": 6
 		},
 		"seppia": {
 			"name": "Seppia",
 			"difficulty": 2,
 			"weight": 5,
-			"min_cast": 0.3
+			"min_cast": 0.3,
+			"price": 7
 		},
 		"spigola": {
 			"name": "Spigola",
 			"difficulty": 2.5,
 			"weight": 6,
-			"min_cast": 0.2
+			"min_cast": 0.2,
+			"price": 9
 		},
 		"sarago_maggiore": {
 			"name": "Sarago maggiore",
 			"difficulty": 2.5,
 			"weight": 5,
-			"min_cast": 0.3
+			"min_cast": 0.3,
+			"price": 10
 		},
 		"polpo": {
 			"name": "Polpo",
 			"difficulty": 3,
 			"weight": 4,
-			"min_cast": 0.4
+			"min_cast": 0.4,
+			"price": 15
 		},
 		"ricciola": {
 			"name": "Ricciola",
 			"difficulty": 3.5,
 			"weight": 3,
-			"min_cast": 0.5
+			"min_cast": 0.5,
+			"price": 22
 		},
 		"lampuga": {
 			"name": "Lampuga",
 			"difficulty": 3.5,
 			"weight": 3,
-			"min_cast": 0.55
+			"min_cast": 0.55,
+			"price": 24
 		},
 		"cernia": {
 			"name": "Cernia",
 			"difficulty": 4,
 			"weight": 2,
-			"min_cast": 0.6
+			"min_cast": 0.6,
+			"price": 40
 		},
 		"pesce_spada": {
 			"name": "Pesce spada",
 			"difficulty": 4.5,
 			"weight": 1,
-			"min_cast": 0.75
+			"min_cast": 0.75,
+			"price": 70
 		},
 		"tonno_rosso": {
 			"name": "Tonno rosso",
 			"difficulty": 5,
 			"weight": 1,
-			"min_cast": 0.85
+			"min_cast": 0.85,
+			"price": 100
 		}
 	}
 }

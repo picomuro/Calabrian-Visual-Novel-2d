@@ -11,10 +11,12 @@ const ITEMS_DIR: String = "res://data/items/"
 ## Categorie: ognuna è una sezione dello zaino, nell'ordine di SECTIONS.
 const CATEGORY_ITEMS: String = "oggetti"
 const CATEGORY_FISH: String = "pesci"
+const CATEGORY_BAIT: String = "esche"
 ## Sezioni dello zaino: categoria -> titolo mostrato, nell'ordine in cui compaiono.
 const SECTIONS: Dictionary[String, String] = {
 	CATEGORY_ITEMS: "Oggetti",
 	CATEGORY_FISH: "Pesci",
+	CATEGORY_BAIT: "Esche",
 }
 
 ## Identificatore usato nei dialoghi e nei salvataggi (deve coincidere col nome del file).
@@ -26,7 +28,7 @@ const SECTIONS: Dictionary[String, String] = {
 ## Icona dell'oggetto (per ora una GradientTexture2D generata come segnaposto).
 @export var icon: Texture2D
 ## Sezione dello zaino in cui compare (una chiave di SECTIONS).
-@export_enum("oggetti", "pesci") var category: String = CATEGORY_ITEMS
+@export_enum("oggetti", "pesci", "esche") var category: String = CATEGORY_ITEMS
 
 
 ## Categoria di un oggetto: quella del suo .tres, oppure "oggetti" se il file manca.

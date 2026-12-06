@@ -1,0 +1,311 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/market/FishMarketScene.gd" id="1_market"]
+[ext_resource type="Script" path="res://scenes/ui/SafeAreaMargin.gd" id="2_safe"]
+
+[sub_resource type="Gradient" id="Gradient_sky"]
+offsets = PackedFloat32Array(0, 0.42, 0.47, 0.66, 0.7, 1)
+colors = PackedColorArray(0.55, 0.76, 0.88, 1, 0.82, 0.9, 0.93, 1, 0.2, 0.47, 0.6, 1, 0.13, 0.36, 0.48, 1, 0.78, 0.68, 0.5, 1, 0.66, 0.55, 0.38, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_sky"]
+gradient = SubResource("Gradient_sky")
+width = 64
+height = 256
+fill_from = Vector2(0, 0)
+fill_to = Vector2(0, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_counter"]
+bg_color = Color(0.42, 0.27, 0.16, 1)
+border_width_top = 16
+border_color = Color(0.56, 0.38, 0.22, 1)
+shadow_color = Color(0, 0, 0, 0.35)
+shadow_size = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_awning"]
+bg_color = Color(0.78, 0.2, 0.18, 1)
+border_width_bottom = 10
+border_color = Color(0.96, 0.93, 0.86, 1)
+corner_radius_bottom_right = 30
+corner_radius_bottom_left = 30
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_coins"]
+content_margin_left = 28.0
+content_margin_top = 10.0
+content_margin_right = 28.0
+content_margin_bottom = 10.0
+bg_color = Color(0.06, 0.05, 0.09, 0.85)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.85, 0.7, 0.4, 0.6)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 28.0
+content_margin_top = 22.0
+content_margin_right = 28.0
+content_margin_bottom = 22.0
+bg_color = Color(0.06, 0.05, 0.09, 0.9)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.85, 0.7, 0.4, 0.6)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_textbox"]
+content_margin_left = 44.0
+content_margin_top = 26.0
+content_margin_right = 44.0
+content_margin_bottom = 26.0
+bg_color = Color(0.06, 0.05, 0.09, 0.9)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.85, 0.7, 0.4, 0.6)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
+
+[node name="FishMarketScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_market")
+
+[node name="Background" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.2, 0.47, 0.6, 1)
+
+[node name="BackgroundPlaceholder" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_sky")
+expand_mode = 1
+
+[node name="Awning" type="Panel" parent="BackgroundPlaceholder"]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_right = 0.55
+anchor_bottom = 0.1
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_awning")
+
+[node name="BackgroundImage" type="TextureRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="MerchantPortrait" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.02
+anchor_top = 0.1
+anchor_right = 0.5
+anchor_bottom = 0.8
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Counter" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.6
+anchor_right = 0.55
+anchor_bottom = 0.85
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_counter")
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_safe")
+
+[node name="Layout" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="TopBar" type="HBoxContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+mouse_filter = 2
+alignment = 2
+
+[node name="CoinsLabel" type="Label" parent="SafeArea/Layout/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.45, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_coins")
+text = "Monete: 0"
+
+[node name="Main" type="HBoxContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="LeftSpace" type="Control" parent="SafeArea/Layout/Main"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="RightColumn" type="Control" parent="SafeArea/Layout/Main"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.1
+mouse_filter = 2
+
+[node name="MenuBox" type="VBoxContainer" parent="SafeArea/Layout/Main/RightColumn"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.25
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+grow_horizontal = 0
+grow_vertical = 2
+theme_override_constants/separation = 18
+
+[node name="BuyButton" type="Button" parent="SafeArea/Layout/Main/RightColumn/MenuBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+focus_mode = 0
+text = "Compra"
+
+[node name="SellButton" type="Button" parent="SafeArea/Layout/Main/RightColumn/MenuBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+focus_mode = 0
+text = "Vendi"
+
+[node name="TalkButton" type="Button" parent="SafeArea/Layout/Main/RightColumn/MenuBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+focus_mode = 0
+text = "Parla"
+
+[node name="LeaveButton" type="Button" parent="SafeArea/Layout/Main/RightColumn/MenuBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+focus_mode = 0
+text = "Vai via"
+
+[node name="ShopPanel" type="PanelContainer" parent="SafeArea/Layout/Main/RightColumn"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="ShopColumn" type="VBoxContainer" parent="SafeArea/Layout/Main/RightColumn/ShopPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ShopHeader" type="HBoxContainer" parent="SafeArea/Layout/Main/RightColumn/ShopPanel/ShopColumn"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="ShopTitle" type="Label" parent="SafeArea/Layout/Main/RightColumn/ShopPanel/ShopColumn/ShopHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.85, 0.7, 0.4, 1)
+text = "Esche"
+vertical_alignment = 1
+
+[node name="ShopBackButton" type="Button" parent="SafeArea/Layout/Main/RightColumn/ShopPanel/ShopColumn/ShopHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 90)
+layout_mode = 2
+focus_mode = 0
+text = "Indietro"
+
+[node name="Scroll" type="ScrollContainer" parent="SafeArea/Layout/Main/RightColumn/ShopPanel/ShopColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="RowsBox" type="VBoxContainer" parent="SafeArea/Layout/Main/RightColumn/ShopPanel/ShopColumn/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="EmptyLabel" type="Label" parent="SafeArea/Layout/Main/RightColumn/ShopPanel/ShopColumn"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 6
+theme_override_colors/font_color = Color(0.78, 0.85, 0.9, 1)
+text = "Non hai pesci da vendere."
+horizontal_alignment = 1
+
+[node name="TextPanel" type="PanelContainer" parent="SafeArea/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_textbox")
+
+[node name="TextVBox" type="VBoxContainer" parent="SafeArea/Layout/TextPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="SpeakerLabel" type="Label" parent="SafeArea/Layout/TextPanel/TextVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Osvaldo"
+
+[node name="TextLabel" type="Label" parent="SafeArea/Layout/TextPanel/TextVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+autowrap_mode = 3

@@ -7,6 +7,7 @@ extends Node
 ## - go_to_murra(id, sfondo): apre il minigioco della Murra; a fine sfida si torna alla mappa.
 ## - go_to_fishing(pesci, sfondo): apre la pesca; ogni pesce preso entra subito nello
 ##   zaino, e con "Basta così" si torna alla mappa (dove scatta il salvataggio automatico).
+## - go_to_fish_market(): apre il mercato del pesce; con "Vai via" si torna alla mappa.
 ## - open_overlay(path): istanzia una scena (inventario, HUD, conferme...) sopra il gioco.
 ## - ask_confirmation(...): finestra modale "Sei sicuro?" che mette in pausa il gioco.
 ##
@@ -36,6 +37,7 @@ const DIALOGUE_SCENE_PATH: String = "res://scenes/dialogue/DialogueScene.tscn"
 const CONFIRM_OVERLAY_PATH: String = "res://scenes/ui/ConfirmOverlay.tscn"
 const MURRA_SCENE_PATH: String = "res://scenes/minigames/murra/MurraMinigame.tscn"
 const FISHING_SCENE_PATH: String = "res://scenes/minigames/fishing/FishingMinigame.tscn"
+const FISH_MARKET_SCENE_PATH: String = "res://scenes/market/FishMarketScene.tscn"
 
 const FADE_DURATION: float = 0.35
 const FADE_COLOR: Color = Color.BLACK
@@ -135,16 +137,21 @@ func change_scene(scene_path: String, params: Dictionary = {}) -> void:
 
 
 ## Entra in una location aprendo la DialogueScene con il file JSON associato,
-## oppure il minigioco indicato in locations.json (campo "minigame").
+## oppure il minigioco o la scena indicati in locations.json (campo "minigame").
 ## Se la location non ha un dialogo, torna alla mappa (mai bloccare il giocatore).
 func go_to_location(location_id: String) -> void:
 	if is_transitioning:
 		_defer_navigation(go_to_location.bind(location_id))
 		return
-	if GameRegistry.get_location_minigame(location_id) == GameRegistry.MINIGAME_FISHING:
-		GameState.set_current_location(location_id)
-		go_to_fishing()
-		return
+	match GameRegistry.get_location_minigame(location_id):
+		GameRegistry.MINIGAME_FISHING:
+			GameState.set_current_location(location_id)
+			go_to_fishing()
+			return
+		GameRegistry.MINIGAME_FISH_MARKET:
+			GameState.set_current_location(location_id)
+			go_to_fish_market()
+			return
 	var dialogue_path: String = get_dialogue_path(location_id)
 	if not FileAccess.file_exists(dialogue_path):
 		_fail_navigation("location:" + location_id, "nessun dialogo (%s)" % dialogue_path)
@@ -180,6 +187,14 @@ func go_to_fishing(fish_ids: Array[String] = [], background: Variant = null) -> 
 	if background != null:
 		params["background"] = background
 	change_scene(FISHING_SCENE_PATH, params)
+
+
+## Apre il mercato del pesce (dati in data/fish_market.json).
+func go_to_fish_market() -> void:
+	if is_transitioning:
+		_defer_navigation(go_to_fish_market)
+		return
+	change_scene(FISH_MARKET_SCENE_PATH)
 
 
 ## Torna alla mappa.
@@ -223,7 +238,8 @@ func _fail_navigation(target: String, reason: String) -> void:
 		go_to_map()
 
 
-## Collega la fine dei minigiochi al ritorno sulla mappa (i minigiochi non conoscono SceneManager).
+## Collega la fine dei minigiochi (e l'uscita dal mercato) al ritorno sulla mappa:
+## quelle scene non conoscono SceneManager.
 func _on_scene_changed(new_scene: Node) -> void:
 	if new_scene.has_signal(&"murra_finished"):
 		new_scene.connect(&"murra_finished", _on_murra_finished)
@@ -231,6 +247,8 @@ func _on_scene_changed(new_scene: Node) -> void:
 		new_scene.connect(&"cast_finished", _on_fishing_cast_finished)
 	if new_scene.has_signal(&"fishing_finished"):
 		new_scene.connect(&"fishing_finished", _on_fishing_finished)
+	if new_scene.has_signal(&"market_closed"):
+		new_scene.connect(&"market_closed", go_to_map)
 
 
 func _on_murra_finished(_player_won: bool, _player_points: int, _opponent_points: int, _forfeited: bool) -> void:
@@ -393,12 +411,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Indietro: chiude l'overlay in cima; altrimenti chiede conferma per uscire dal
 ## gioco (sulla mappa) o per tornare alla mappa (in un dialogo o in un minigioco).
+## Nel mercato chiude prima la lista aperta, poi torna alla mappa senza conferma
+## (lì non si perde niente).
 func _handle_back() -> void:
 	if is_transitioning:
 		return
 	if close_top_overlay():
 		return
-	if is_on_map():
+	var current: Node = get_tree().current_scene
+	if current != null and current.scene_file_path == FISH_MARKET_SCENE_PATH:
+		if not (current.has_method(&"handle_back") and current.call(&"handle_back")):
+			go_to_map()
+	elif is_on_map():
 		ask_confirmation(EXIT_GAME_MESSAGE, EXIT_GAME_CONFIRM, CANCEL_TEXT, get_tree().quit)
 	elif _is_murra_open():
 		ask_confirmation(LEAVE_MURRA_MESSAGE, LEAVE_DIALOGUE_CONFIRM, CANCEL_TEXT, go_to_map)

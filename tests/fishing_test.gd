@@ -176,6 +176,9 @@ func _test_validation() -> void:
 		{"data": {"name": "P", "difficulty": 3, "weight": 2, "image": 3}, "text": "image", "label": "image non stringa"},
 		{"data": {"name": "P", "difficulty": 3, "weight": 2, "effects": []}, "text": "effects", "label": "effects non oggetto"},
 		{"data": {"name": "P", "difficulty": 3, "weight": 2, "peso": 2}, "text": "chiave sconosciuta", "label": "chiave sconosciuta"},
+		{"data": {"name": "P", "difficulty": 3, "weight": 2, "price": -1}, "text": "price", "label": "prezzo negativo"},
+		{"data": {"name": "P", "difficulty": 3, "weight": 2, "price": 2.5}, "text": "price", "label": "prezzo non intero"},
+		{"data": {"name": "P", "difficulty": 3, "weight": 2, "price": "6"}, "text": "price", "label": "prezzo come stringa"},
 	]
 	for case: Dictionary in cases:
 		var errors: Array[String] = FishData.validate_entry("p", case["data"])
@@ -184,8 +187,8 @@ func _test_validation() -> void:
 			"validazione: le chiavi con _ sono note")
 
 	# from_dict non deve mai produrre valori fuori dai limiti.
-	var clamped: FishData = FishData.from_dict("x", {"difficulty": 12, "weight": -3, "min_cast": 4})
-	_check(clamped.display_name == "x" and clamped.difficulty == 5.0 and clamped.weight == 1 and clamped.min_cast == 1.0,
+	var clamped: FishData = FishData.from_dict("x", {"difficulty": 12, "weight": -3, "min_cast": 4, "price": -5})
+	_check(clamped.display_name == "x" and clamped.difficulty == 5.0 and clamped.weight == 1 and clamped.min_cast == 1.0 			and clamped.price == 0,
 			"from_dict riporta i valori nei limiti")
 
 

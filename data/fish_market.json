@@ -1,0 +1,45 @@
+{
+	"_descrizione": "Mercato del pesce (scena scenes/market/FishMarketScene). merchant: id del personaggio in characters.json. currency: oggetto usato come denaro. background facoltativo, nel formato dei dialoghi (senza: sfondo segnaposto della scena). baits: esche in vendita (id dell'oggetto in data/items, categoria esche) con il prezzo. I prezzi dei pesci stanno in data/fish.json (campo price). lines: battute del mercante; {fish}, {bait}, {count}, {coins} e {price} vengono sostituiti. talk: frasi a caso del pulsante Parla (gli errori di grammatica sono voluti: Osvaldo parla così).",
+	"_todo": "Manca un'immagine di sfondo del mercato: quando c'è, aggiungere \"background\": \"res://assets/backgrounds/mercato_pesce.webp\".",
+	"merchant": "osvaldo",
+	"currency": "moneta",
+	"baits": {
+		"esca_vermi": {
+			"price": 3
+		},
+		"esca_gamberetti": {
+			"price": 8
+		},
+		"esca_calamaro": {
+			"price": 15
+		}
+	},
+	"lines": {
+		"greeting": "Uè, bello mio! Benvenuto al mercato. Che ti serve oggi?",
+		"menu": "E allora? Che facciamo?",
+		"buy_intro": "Ecco qua le mie esche, sono le meglio di tutta la costa.",
+		"buy_done": "Ottima scelta! Con {bait} abbocca pure mio cognato.",
+		"buy_no_money": "Eh no, senza monete non si fa niente. Vai a pescare e poi torna.",
+		"sell_intro": "Fammi vedere che hai pescato.",
+		"sell_done": "Ti do {coins} monete per {count} {fish}. Affare fatto!",
+		"sell_empty": "Non c'hai neanche un pesce? E che mi vieni a vendere, l'aria?",
+		"sell_full": "Monete ne hai già troppe, non ce le hai dove metterle!"
+	},
+	"talk": [
+		"A me mi piacciono le sardine. Sono piccole, ma se le friggi bene non ce n'è per nessuno.",
+		"L'orate le devi pescare la mattina presto, perchè dopo si svegliano e diventano furbe.",
+		"Il tonno rosso l'ho visto una volta sola, era più grosso della mia barca. Se io lo avrei preso, adesso ero ricco.",
+		"Il polpo è intelliggente, più di certi cristiani. Gli dai un barattolo e lui lo apre, io ancora non ci riesco.",
+		"Le acciughe vanno sempre in gruppo, come le comari al mercato. Un'acciuga da sola non l'ho mai vista, nè un'altro pesce che fa così.",
+		"La cernia è una signora: stà nella tana e esce solo se gli stai simpatico.",
+		"Se il pesce spada ti punta, tu ti sposti. Questo è il consiglio più importante che ti darò mai, ricordatelo.",
+		"Una volta una seppia mi ha sputato l'inchiostro sulla camicia della domenica. Mia moglie ancora non mi ha perdonato, ma qual'è la colpa mia?",
+		"La spigola, se l'esca è vecchia, la guarda e se ne và. Ha più pretese di mio cognato.",
+		"La ricciola tira forte, ma forte forte, che se non tieni duro ti porta a fare un giro fino a Malta.",
+		"La lampuga arriva d'autunno, quando l'acqua si fa più fresca. Prima non viene, ci ho provato un pò di volte.",
+		"Il sarago maggiore si chiama così perchè c'è anche il sarago minore. Però quello non l'ho mai visto, sarà timido.",
+		"Con le esche buone il pesce viene da sè. Con quelle cattive il pesce ti guarda e ride, te lo giuro sulla barca.",
+		"Ieri c'era un mare che sembrava olio, e i pesci niente. Quando che il mare è troppo calmo loro dormono.",
+		"Mio nonno diceva che i pesci sentono quando hai fretta. Lui non c'aveva mai fretta, e pescava più di tutti."
+	]
+}

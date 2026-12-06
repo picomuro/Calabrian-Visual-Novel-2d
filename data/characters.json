@@ -87,6 +87,14 @@
 				"preoccupata": "res://assets/characters/mirta/preoccupata.png",
 				"sollevata": "res://assets/characters/mirta/sollevata.png"
 			}
+		},
+		"osvaldo": {
+			"name": "Osvaldo",
+			"color": "#6fa3c7",
+			"default_expression": "default",
+			"expressions": {
+				"default": "res://assets/characters/osvaldo/osvaldo.png"
+			}
 		}
 	}
 }

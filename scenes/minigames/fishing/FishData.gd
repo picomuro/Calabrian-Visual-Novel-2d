@@ -10,7 +10,9 @@ extends RefCounted
 ##       "weight": 6,            quanto è comune (intero >= 1): più alto = abbocca più spesso
 ##       "min_cast": 0.2,        lancio minimo (da 0 a 1) per trovarlo: i pesci rari stanno al largo
 ##       "image": "res://...",   facoltativo: di base assets/minigames/fishing/fish/<id>.png
-##       "effects": {...}        facoltativo: effetti della cattura (formato di GameState.apply_effects)
+##       "effects": {...},       facoltativo: effetti della cattura (formato di GameState.apply_effects)
+##       "price": 6              monete che Osvaldo paga per un pezzo al mercato del pesce
+##                               (intero >= 0; senza = 0, ma il test del mercato vuole un prezzo per ogni pesce)
 ##   }}}
 ## Le chiavi che iniziano con "_" sono note e vengono ignorate.
 ## Un'immagine mancante non è un errore: la scena mostrerà un segnaposto.
@@ -20,7 +22,7 @@ const FISH_PATH: String = "res://data/fish.json"
 const IMAGES_DIR: String = "res://assets/minigames/fishing/fish/"
 const MIN_DIFFICULTY: float = 1.0
 const MAX_DIFFICULTY: float = 5.0
-const KNOWN_KEYS: Array[String] = ["name", "difficulty", "weight", "min_cast", "image", "effects"]
+const KNOWN_KEYS: Array[String] = ["name", "difficulty", "weight", "min_cast", "image", "effects", "price"]
 
 var id: String = ""
 var display_name: String = "Pesce"
@@ -29,6 +31,8 @@ var weight: int = 1
 var min_cast: float = 0.0
 var image_path: String = ""
 var effects: Dictionary = {}
+## Monete pagate al mercato del pesce per un pezzo (0 = non vale niente).
+var price: int = 0
 
 
 ## Difficoltà riportata tra 0 (la più facile) e 1 (la più difficile).
@@ -99,6 +103,8 @@ static func from_dict(fish_id: String, data: Dictionary) -> FishData:
 		fish.image_path = data["image"]
 	if data.get("effects") is Dictionary:
 		fish.effects = (data["effects"] as Dictionary).duplicate(true)
+	if _is_number(data.get("price")):
+		fish.price = maxi(int(data["price"]), 0)
 	return fish
 
 
@@ -162,6 +168,8 @@ static func validate_entry(fish_id: String, data: Variant) -> Array[String]:
 		errors.append(prefix + "image deve essere un percorso (stringa)")
 	if data.has("effects") and not data["effects"] is Dictionary:
 		errors.append(prefix + "effects deve essere un oggetto")
+	if data.has("price") and (not _is_number(data["price"]) or float(data["price"]) < 0.0 			or float(data["price"]) != floorf(float(data["price"]))):
+		errors.append(prefix + "price deve essere un numero intero maggiore o uguale a 0")
 	return errors
 
 

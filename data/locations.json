@@ -1,5 +1,5 @@
 {
-	"_descrizione": "Location del gioco. Per ognuna deve esistere data/dialogues/<id>.json, tranne quelle con \"minigame\" (per ora solo \"pesca\"), che aprono direttamente il minigioco. La zona sulla mappa (MapZone) usa il nome da qui se non ne ha uno suo.",
+	"_descrizione": "Location del gioco. Per ognuna deve esistere data/dialogues/<id>.json, tranne quelle con \"minigame\" (\"pesca\" o \"mercato_pesce\"), che aprono direttamente il minigioco o la scena del mercato. La zona sulla mappa (MapZone) usa il nome da qui se non ne ha uno suo.",
 	"locations": {
 		"spiaggia": {
 			"name": "Spiaggia"
@@ -22,6 +22,10 @@
 		"spiaggia_pesca": {
 			"name": "Spiaggia (pesca)",
 			"minigame": "pesca"
+		},
+		"mercato_pesce": {
+			"name": "Mercato del pesce",
+			"minigame": "mercato_pesce"
 		}
 	}
 }

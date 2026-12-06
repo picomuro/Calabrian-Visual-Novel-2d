@@ -17,8 +17,9 @@ Il giocatore si muove su una **mappa** a zone. Ogni zona apre un **dialogo** scr
 8. [Salvataggi](#salvataggi)
 9. [Minigioco della Murra](#minigioco-della-murra)
 10. [Minigioco della pesca](#minigioco-della-pesca)
-11. [Export per Android](#export-per-android)
-12. [Export per iOS](#export-per-ios)
+11. [Mercato del pesce](#mercato-del-pesce)
+12. [Export per Android](#export-per-android)
+13. [Export per iOS](#export-per-ios)
 
 ---
 
@@ -41,8 +42,9 @@ data/
   characters.json      tutti i personaggi (nome, colore, ritratti)
   locations.json       tutte le location (nome, eventuale minigioco)
   dialogues/<id>.json  un dialogo per location
-  items/<id>.tres      un file per oggetto (anche i pesci)
-  fish.json            pesci del minigioco della pesca
+  items/<id>.tres      un file per oggetto (anche i pesci e le esche)
+  fish.json            pesci del minigioco della pesca (con il prezzo di vendita)
+  fish_market.json     mercato del pesce: esche in vendita, battute e frasi di Osvaldo
   GameRegistry.gd      legge characters.json e locations.json
   ItemData.gd          definizione di un oggetto
 scenes/
@@ -51,8 +53,9 @@ scenes/
   ui/                  HUD della mappa, zaino, menu di gioco, finestra di conferma, margini per notch e bordi
   minigames/murra/     minigioco della Murra (regole, sfida, avversario IA, scena)
   minigames/fishing/   minigioco della pesca (logica, pesci, scena)
+  market/              mercato del pesce (logica e scena)
 assets/                sfondi, personaggi, tema grafico, mani della Murra, pesci
-tests/                 smoke test, test della Murra e test della pesca
+tests/                 smoke test, test della Murra, della pesca e del mercato
 ```
 
 ## Test
@@ -82,6 +85,14 @@ Anche la pesca ha il suo test (dati dei pesci, oggetti dello zaino, fasi del lan
 ```
 
 Deve finire con `FISHING TEST: OK (0 fallimenti)`. Sono normali due `WARNING` ("pesce 'inesistente' non trovato" e "nessun pesce disponibile"). Le righe `[info]` dicono quanti pesci prende, per ogni difficoltà, un giocatore simulato molto attento: guardale quando cambi la taratura.
+
+Il mercato del pesce ha il suo test (dati, prezzi, vendita, acquisto delle esche, frasi a caso, scena, sezione Esche dello zaino):
+
+```powershell
+& "C:\percorso\Godot_v4.7.2-stable_win64_console.exe" --headless --path . res://tests/fish_market_test.tscn
+```
+
+Deve finire con `FISH MARKET TEST: OK (0 fallimenti)`. È normale una riga `ERROR` ("file mancante user://mercato_inesistente.json"), da un test voluto. Non tocca i salvataggi.
 
 ---
 
@@ -202,7 +213,7 @@ I personaggi si prendono da `data/characters.json` usando il loro id: `tu`, `pad
    - `display_name`: il nome mostrato, es. `Ciambella della nonna`;
    - `description`: la descrizione per l'inventario;
    - `icon`: l'immagine dell'oggetto; per ora va bene un segnaposto;
-   - `category`: la sezione dello zaino, `oggetti` (predefinita) o `pesci`. Le sezioni sono in `ItemData.SECTIONS`: per aggiungerne una basta una riga lì e il nuovo valore in `@export_enum`.
+   - `category`: la sezione dello zaino, `oggetti` (predefinita), `pesci` o `esche`. Le sezioni sono in `ItemData.SECTIONS`: per aggiungerne una basta una riga lì e il nuovo valore in `@export_enum`.
 3. Da quel momento l'oggetto si può usare in effetti e requisiti: `"items": {"ciambella": 1}`. Il validatore segnala gli id che non hanno il loro file. Quando il giocatore lo ottiene, compare nello **zaino** con icona, nome e descrizione.
 
 ## Come aggiungere una zona (location)
@@ -226,7 +237,7 @@ Una location richiede tre cose, tutte con lo **stesso id** (es. `porto`):
 
 Lo smoke test controlla che ogni zona sia nel registro e che ogni location abbia il suo dialogo.
 
-**Zona che apre un minigioco.** Invece del dialogo, una location può aprire direttamente un minigioco: basta il campo `minigame` in `locations.json` (per ora c'è solo `"pesca"`), senza nessun file in `data/dialogues/`. È il caso di **Spiaggia (pesca)**:
+**Zona che apre un minigioco.** Invece del dialogo, una location può aprire direttamente un minigioco: basta il campo `minigame` in `locations.json` (`"pesca"` oppure `"mercato_pesce"`, che apre il [mercato del pesce](#mercato-del-pesce)), senza nessun file in `data/dialogues/`. È il caso di **Spiaggia (pesca)**:
 
 ```json
 "spiaggia_pesca": {"name": "Spiaggia (pesca)", "minigame": "pesca"}
@@ -281,7 +292,8 @@ Ogni pesce preso entra **subito nello zaino**, nella sezione **Pesci**, e si sal
 - `weight`: quanto è comune (intero da 1 in su: più alto, più spesso abbocca);
 - `min_cast`: lancio minimo, da 0 a 1, per trovarlo (i pesci rari stanno al largo);
 - `image` (facoltativo): di base `assets/minigames/fishing/fish/<id>.png`;
-- `effects` (facoltativo): effetti in più della cattura, nel formato dei dialoghi.
+- `effects` (facoltativo): effetti in più della cattura, nel formato dei dialoghi;
+- `price`: monete che Osvaldo paga per un pezzo al [mercato del pesce](#mercato-del-pesce) (intero da 0 in su). I prezzi sono una prima stima: crescono con difficoltà e rarità, e il test del mercato controlla che un pesce più difficile non valga meno di uno più facile.
 
 Ogni pesce deve avere anche il suo oggetto `data/items/<id>.tres`, con `category` = `pesci`, lo stesso nome e la sua immagine come icona: il test della pesca controlla che le due cose coincidano.
 
@@ -290,6 +302,23 @@ Ogni pesce deve avere anche il suo oggetto `data/items/<id>.tres`, con `category
 - **Aprirla dal codice:** `SceneManager.go_to_fishing(["sardina", "orata"], sfondo)`. Senza elenco abboccano tutti i pesci, senza sfondo si usa `assets/backgrounds/spiaggia_pesca.webp`.
 - **Taratura:** le costanti in testa a `FishingGame.gd` (tempi, dimensioni della zona, velocità del pesce, velocità della cattura), con un valore per la difficoltà 1 e uno per la 5.
 - **File:** `FishingGame.gd` (logica senza nodi), `FishData.gd` (legge e controlla `fish.json`), `FishingMinigame.tscn/.gd` (interfaccia). La scena non tocca `GameState`: emette `cast_finished(result)` dopo ogni lancio e `fishing_finished(caught_ids)` con "Basta così", e `SceneManager` mette i pesci nello zaino e torna alla mappa.
+
+## Mercato del pesce
+
+Zona **Mercato del pesce** della mappa (location `mercato_pesce` con `"minigame": "mercato_pesce"`). Dietro il bancone c'è **Osvaldo**, il pescatore, con quattro voci:
+
+- **Compra:** esche (vermi di mare, gamberetti, strisce di calamaro), che finiscono nello zaino nella sezione **Esche**. Per ora non fanno niente nella pesca.
+- **Vendi:** i pesci dello zaino, uno alla volta o tutti insieme, al prezzo di `fish.json`. Le monete sono l'oggetto `moneta`.
+- **Parla:** una frase a caso sui pesci (mai la stessa due volte di fila). Gli errori di grammatica sono voluti: Osvaldo parla così.
+- **Vai via:** torna alla mappa (dove scatta il salvataggio automatico).
+
+Il tasto indietro chiude la lista aperta e, dal menu, torna alla mappa senza chiedere conferma (lì non si perde niente).
+
+**Dati** (`data/fish_market.json`): `merchant` (il personaggio, `osvaldo` in `characters.json`), `currency` (l'oggetto usato come denaro), `background` facoltativo (formato dei dialoghi; senza, la scena mostra un segnaposto con cielo, mare e bancone), `baits` (esca → `price`; ogni esca è un oggetto `data/items/<id>.tres` con `category` = `esche`), `lines` (le battute di Osvaldo: `{fish}`, `{bait}`, `{count}`, `{coins}` e `{price}` vengono sostituiti) e `talk` (le frasi di "Parla"). Per aggiungere un'esca: crea il suo `.tres` e aggiungi una riga in `baits`.
+
+- **Provarlo:** apri `scenes/market/FishMarketScene.tscn` e premi **F6** (lavora sullo zaino della partita in memoria). Avviato da solo, "Vai via" torna al saluto.
+- **Aprirlo dal codice:** `SceneManager.go_to_fish_market()`.
+- **File:** `FishMarket.gd` (logica senza nodi: prezzi, vendita, acquisto, frasi) e `FishMarketScene.tscn/.gd` (interfaccia). La scena emette `market_closed` con "Vai via" e `SceneManager` torna alla mappa. Il ritratto è `assets/characters/osvaldo/osvaldo.png`.
 
 ## Export per Android
 

@@ -10,15 +10,17 @@ extends RefCounted
 ## I dialoghi usano i personaggi per id ("speaker": "padre", "left": "madre") senza
 ## ridefinirli; un dialogo può comunque aggiungere o sostituire personaggi nel suo
 ## campo "characters". Ogni location deve avere il suo data/dialogues/<id>.json,
-## tranne quelle con "minigame", che entrandoci aprono subito il minigioco.
+## tranne quelle con "minigame", che entrandoci aprono subito il minigioco (o una
+## scena speciale come il mercato del pesce).
 
 
 const CHARACTERS_PATH: String = "res://data/characters.json"
 const LOCATIONS_PATH: String = "res://data/locations.json"
 const DIALOGUES_DIR: String = "res://data/dialogues/"
-## Minigiochi che una location può aprire al posto di un dialogo (campo "minigame").
+## Minigiochi o scene speciali che una location può aprire al posto di un dialogo (campo "minigame").
 const MINIGAME_FISHING: String = "pesca"
-const MINIGAMES: Array[String] = [MINIGAME_FISHING]
+const MINIGAME_FISH_MARKET: String = "mercato_pesce"
+const MINIGAMES: Array[String] = [MINIGAME_FISHING, MINIGAME_FISH_MARKET]
 const KNOWN_LOCATION_KEYS: Array[String] = ["name", "minigame"]
 
 static var _characters: Dictionary = {}

@@ -224,10 +224,12 @@ func _test_registry() -> void:
 	GameRegistry.reload()
 	var issues: PackedStringArray = GameRegistry.validate()
 	_check(issues.is_empty(), "registro: personaggi e location validi %s" % [issues])
-	_check(GameRegistry.get_characters().size() == 10 and GameRegistry.has_character("padre") and GameRegistry.has_character("peppe") and not GameRegistry.get_characters().has("_descrizione"), "registro: 10 personaggi, note '_' ignorate")
+	_check(GameRegistry.get_characters().size() == 11 and GameRegistry.has_character("padre") and GameRegistry.has_character("peppe") and GameRegistry.has_character("osvaldo") and not GameRegistry.get_characters().has("_descrizione"), "registro: 11 personaggi, note '_' ignorate")
 	_check(GameRegistry.get_location_name("giardino_botanico") == "Giardino Botanico" and GameRegistry.get_location_name("sconosciuta") == "Sconosciuta", "registro: nomi delle location")
 	_check(GameRegistry.get_location_minigame("spiaggia_pesca") == GameRegistry.MINIGAME_FISHING and GameRegistry.get_location_minigame("spiaggia") == ""
 			and GameRegistry.get_location_name("spiaggia_pesca") == "Spiaggia (pesca)", "registro: la spiaggia della pesca apre il minigioco, non un dialogo")
+	_check(GameRegistry.get_location_minigame("mercato_pesce") == GameRegistry.MINIGAME_FISH_MARKET
+			and GameRegistry.get_location_name("mercato_pesce") == "Mercato del pesce", "registro: il mercato del pesce apre la sua scena")
 	_check(GameRegistry.validate_location("x", {"name": "X", "minigame": "pesca"}).is_empty(), "registro: una location con minigioco non ha bisogno del dialogo")
 	_check(GameRegistry.validate_location("x", {"name": "X", "minigame": "bocce"}).size() == 1, "registro: minigioco sconosciuto segnalato")
 	_check(GameRegistry.validate_location("x", {"name": "X"}).size() == 1, "registro: location senza dialogo né minigioco segnalata")
@@ -499,7 +501,8 @@ func _test_map_scene(game_state: Node) -> void:
 		_check(zone_issues.is_empty(), "mappa: requisiti validi per la zona '%s' %s" % [zone.location_id, zone_issues])
 		# Nel test la MapScene non deve cambiare scena davvero: scollego il suo gestore.
 		zone.zone_selected.disconnect(Callable(scene, &"_on_zone_selected"))
-	_check(zones.size() == 7 and zones.has("viaggio_soverato") and zones.has("spiaggia") and zones.has("giardinetti") and zones.has("giardino_botanico") and zones.has("loft") and zones.has("saletta") and zones.has("spiaggia_pesca"), "mappa: 7 zone")
+	_check(zones.size() == 8 and zones.has("viaggio_soverato") and zones.has("spiaggia") and zones.has("giardinetti") and zones.has("giardino_botanico") and zones.has("loft") and zones.has("saletta") and zones.has("spiaggia_pesca") and zones.has("mercato_pesce"), "mappa: 8 zone")
+	_check(zones.has("mercato_pesce") and (zones["mercato_pesce"].get_node(^"%NameLabel") as Label).text == "Mercato del pesce", "mappa: zona \"Mercato del pesce\"")
 	_check(zones.has("spiaggia_pesca") and (zones["spiaggia_pesca"].get_node(^"%NameLabel") as Label).text == "Spiaggia (pesca)", "mappa: zona \"Spiaggia (pesca)\"")
 	if not zones.has("loft"):
 		scene.queue_free()
@@ -874,6 +877,30 @@ func _test_navigation(game_state: Node) -> void:
 	(fishing.get_node(^"%StopButton") as Button).pressed.emit()
 	_check(await _wait_for_scene(sm, sm.MAP_SCENE_PATH), "pesca: \"Basta così\" riporta alla mappa")
 	game_state.remove_item("orata")
+
+	# 8d. Mercato del pesce dalla sua zona: indietro chiude prima la lista aperta, poi
+	# torna alla mappa senza conferma; "Vai via" riporta alla mappa.
+	var market_zone: MapZone = null
+	for zone: MapZone in get_tree().current_scene.call(&"get_zones"):
+		if zone.location_id == "mercato_pesce":
+			market_zone = zone
+	_check(market_zone != null, "mappa: c'è la zona del mercato")
+	if market_zone != null:
+		market_zone.zone_selected.emit(market_zone.location_id)
+	_check(await _wait_for_scene(sm, sm.FISH_MARKET_SCENE_PATH) and game_state.current_location_id == "mercato_pesce",
+			"mappa: la zona \"Mercato del pesce\" apre il mercato")
+	var market: Node = get_tree().current_scene
+	market.call(&"open_buy")
+	sm.call(&"_handle_back")
+	_check(get_tree().current_scene == market and market.call(&"get_mode") == "menu" and not sm.has_open_overlay(),
+			"mercato: indietro chiude la lista e resta nel mercato")
+	sm.call(&"_handle_back")
+	_check(await _wait_for_scene(sm, sm.MAP_SCENE_PATH) and not get_tree().paused and game_state.current_location_id == "",
+			"mercato: indietro dal menu torna alla mappa senza conferma")
+	sm.go_to_fish_market()
+	_check(await _wait_for_scene(sm, sm.FISH_MARKET_SCENE_PATH), "go_to_fish_market apre il mercato")
+	(get_tree().current_scene.get_node(^"%LeaveButton") as Button).pressed.emit()
+	_check(await _wait_for_scene(sm, sm.MAP_SCENE_PATH), "mercato: \"Vai via\" riporta alla mappa")
 
 	# 9. Ritorno sulla mappa = salvataggio automatico (slot "auto").
 	var save_manager: Node = get_tree().root.get_node(^"/root/SaveManager")
